@@ -24,10 +24,10 @@ def load(name: str):
 @pytest.mark.parametrize(
     ("filename", "expected_type", "expected_articles", "expected_pages"),
     [
-        ("lease_gd.pdf", "lease", 15, 15),
-        ("training_samr.pdf", "prepaid", 10, 9),
+        ("示范文本_广东省住房租赁.pdf", "lease", 15, 15),
+        ("示范文本_校外培训服务.pdf", "prepaid", 10, 9),
         # 原文含两份合同（前 25 条 + 后 30 条），合计 55
-        ("labor_jx.pdf", "labor", 55, 7),
+        ("示范文本_江西省劳动合同.pdf", "labor", 55, 7),
     ],
 )
 def test_sample_split_structure(filename, expected_type, expected_articles, expected_pages):
@@ -40,7 +40,7 @@ def test_sample_split_structure(filename, expected_type, expected_articles, expe
 
 
 def test_lease_clause_numbers_are_consecutive():
-    _doc, clauses = load("lease_gd.pdf")
+    _doc, clauses = load("示范文本_广东省住房租赁.pdf")
     numbers = [c.clause_no for c in clauses if c.clause_no]
     assert numbers[0] == "第一条"
     assert numbers[-1] == "第十五条"
@@ -48,7 +48,7 @@ def test_lease_clause_numbers_are_consecutive():
 
 
 def test_every_clause_has_bbox_on_its_start_page():
-    _doc, clauses = load("lease_gd.pdf")
+    _doc, clauses = load("示范文本_广东省住房租赁.pdf")
     for clause in clauses:
         assert clause.bbox is not None, f"{clause.clause_no} 缺少 bbox"
         x0, y0, x1, y1 = clause.bbox
@@ -57,7 +57,7 @@ def test_every_clause_has_bbox_on_its_start_page():
 
 
 def test_clause_text_offsets_are_ordered():
-    doc, clauses = load("training_samr.pdf")
+    doc, clauses = load("示范文本_校外培训服务.pdf")
     for clause in clauses:
         assert 0 <= clause.char_start < clause.char_end <= len(doc.full_text)
         assert doc.full_text[clause.char_start : clause.char_end].startswith(

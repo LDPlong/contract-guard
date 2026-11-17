@@ -22,14 +22,14 @@ def _clauses(name: str):
 
 def test_blank_template_detected_on_official_form() -> None:
     # 广东省住建厅示范文本：大量待填金额、勾选框
-    clauses = _clauses("lease_gd.pdf")
+    clauses = _clauses("示范文本_广东省住房租赁.pdf")
     assert count_fill_blanks(clauses) > 20
     assert is_blank_template(clauses) is True
 
 
 def test_filled_contract_is_not_blank_template() -> None:
     # 已填写的合同（有具体金额、期限、当事人），不应被判为模板
-    clauses = _clauses("eval/lease_city_01.pdf")
+    clauses = _clauses("eval/问题租赁_长租机构合同.pdf")
     assert is_blank_template(clauses) is False
 
 

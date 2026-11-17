@@ -14,7 +14,7 @@ from pathlib import Path
 from app.services.agent import run_review
 from app.services.parsing import detect, parse_pdf, split_clauses
 
-DEFAULT_SAMPLE = Path(__file__).parents[1] / "tests" / "fixtures" / "samples" / "lease_gd.pdf"
+DEFAULT_SAMPLE = Path(__file__).parents[1] / "tests" / "fixtures" / "samples" / "示范文本_广东省住房租赁.pdf"
 
 
 async def main() -> None:

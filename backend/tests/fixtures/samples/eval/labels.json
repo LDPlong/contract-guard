@@ -8,7 +8,7 @@
   },
   "samples": [
     {
-      "file": "prepaid_card_01.pdf",
+      "file": "问题预付卡_教培课程协议.pdf",
       "group": "problem",
       "contract_type": "prepaid",
       "title": "教培机构预付卡课程服务协议",
@@ -54,7 +54,7 @@
       "not_expected_why": "全文无贷款、分期、借款安排，P01（贷款性质与利率披露）不应命中"
     },
     {
-      "file": "prepaid_loan_02.pdf",
+      "file": "问题预付卡_培训贷三方协议.pdf",
       "group": "problem",
       "contract_type": "prepaid",
       "title": "培训学费分期（培训贷）三方协议",
@@ -108,7 +108,7 @@
       "not_expected_why": ""
     },
     {
-      "file": "lease_city_01.pdf",
+      "file": "问题租赁_长租机构合同.pdf",
       "group": "problem",
       "contract_type": "lease",
       "title": "长租机构版房屋租赁合同（短租变长租 / 押一变押二 / 解约变违约）",
@@ -184,7 +184,7 @@
       "not_expected_why": "房屋地址、租赁期限、租金及支付方式均明确约定，L09（必备条款缺失）不应命中"
     },
     {
-      "file": "lease_sublet_02.pdf",
+      "file": "问题租赁_二房东转租.pdf",
       "group": "problem",
       "contract_type": "lease",
       "title": "二房东房屋转租协议（条款残缺 + 装修无偿归属）",
@@ -259,7 +259,7 @@
       "not_expected_why": ""
     },
     {
-      "file": "labor_heavy_01.pdf",
+      "file": "问题劳动_制造业合同.pdf",
       "group": "problem",
       "contract_type": "labor",
       "title": "制造业劳动合同（试用期超标 / 放弃社保 / 竞业限制无补偿）",
@@ -330,7 +330,7 @@
       "not_expected_why": ""
     },
     {
-      "file": "labor_service_02.pdf",
+      "file": "问题劳动_餐饮门店聘用.pdf",
       "group": "problem",
       "contract_type": "labor",
       "title": "餐饮门店聘用合同（试用期超法定 / 满一年才缴社保 / 扣发工资）",
@@ -398,7 +398,7 @@
       "not_expected_why": ""
     },
     {
-      "file": "../lease_gd.pdf",
+      "file": "../示范文本_广东省住房租赁.pdf",
       "group": "fair",
       "contract_type": "lease",
       "title": "广东省住房租赁合同示范文本（对照组）",
@@ -410,7 +410,7 @@
       "not_expected_why": "省级示范文本，条款公平，任何 high/medium 结论均记为误报"
     },
     {
-      "file": "../training_samr.pdf",
+      "file": "../示范文本_校外培训服务.pdf",
       "group": "fair",
       "contract_type": "prepaid",
       "title": "中小学生校外培训服务合同示范文本（对照组）",
@@ -422,7 +422,7 @@
       "not_expected_why": "国家级示范文本，含退费与冷静期条款，任何 high/medium 结论均记为误报"
     },
     {
-      "file": "../labor_jx.pdf",
+      "file": "../示范文本_江西省劳动合同.pdf",
       "group": "fair",
       "contract_type": "labor",
       "title": "江西省劳动合同示范文本（对照组）",
