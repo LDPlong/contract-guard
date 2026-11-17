@@ -28,6 +28,7 @@ from app.core.errors import BizError, ParseFailed
 from app.core.logging import get_logger
 from app.models.base import SessionLocal
 from app.models.document import Clause, Document
+from app.models.review import Review
 from app.services.parsing import detect, parse_pdf, split_clauses
 from app.services.parsing.vision_parser import parse_image
 from app.services.storage import SavedFile, remove_saved_file

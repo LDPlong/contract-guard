@@ -221,6 +221,26 @@ function teardownPdf() {
 
 onBeforeUnmount(teardownPdf)
 
+/**
+ * 条款 ⇆ 原版切换：canvas 随 v-if 卸载重建。pdfDoc 虽然还在内存里，
+ * 但切回原版时 DOM 是全新的空白 canvas，必须重新渲染，否则就是
+ * "白页 + 悬空高亮框"（线上实测 bug：原版→条款→原版后内容消失）。
+ */
+watch(mode, async (m) => {
+  if (m === 'text') {
+    // canvas 即将卸载，先停掉在途渲染，避免对已分离的 canvas 继续画
+    renderTask?.cancel()
+    renderTask = null
+    return
+  }
+  if (pdfState.value !== 'ready' || !pdfDoc) return
+  await nextTick()
+  await paintPages()
+  // DOM 重建后滚动位置归零，重新落到第一条命中条款
+  autoScrolled = false
+  await scrollToFirstHit()
+})
+
 watch(
   () => props.documentId,
   (id) => {
