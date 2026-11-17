@@ -31,8 +31,9 @@ onMounted(() => {
 <template>
   <div class="flex min-h-full flex-col">
     <header class="app-chrome sticky top-0 z-20 border-b border-line bg-paper/90 backdrop-blur-sm">
-      <div class="mx-auto flex h-14 w-full max-w-[1240px] items-center justify-between px-4 sm:px-6">
-        <RouterLink to="/" class="group flex items-center gap-2.5 no-underline">
+      <!-- 三列 grid：中列 auto 让导航绝对居中，不受左右宽度差挤偏 -->
+      <div class="mx-auto grid h-14 w-full max-w-[1240px] grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-6">
+        <RouterLink to="/" class="group flex items-center gap-2.5 no-underline justify-self-start">
           <!-- 印章式标识：不用图标库，用一个字更有辨识度 -->
           <span
             class="flex h-7 w-7 items-center justify-center bg-accent font-serif text-[15px] leading-none text-white transition-colors group-hover:bg-accent-deep"
@@ -43,7 +44,7 @@ onMounted(() => {
           </span>
         </RouterLink>
 
-        <nav class="hidden items-center gap-5 text-[12px] sm:flex">
+        <nav class="hidden items-center gap-5 text-[12px] sm:flex justify-self-center">
           <RouterLink
             to="/"
             class="text-ink-soft transition-colors hover:text-ink"
@@ -61,7 +62,7 @@ onMounted(() => {
           >使用说明</RouterLink>
         </nav>
 
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 justify-self-end">
           <span
             v-if="app.isDemoMode"
             class="rounded-card border border-risk-medium/40 px-2 py-0.5 text-[10px] tracking-wide text-risk-medium"
