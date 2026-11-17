@@ -120,3 +120,12 @@
     page-break-inside: avoid;
   }
 }
+
+/* ---- 桌面端整体放大：px 任意值体系下 zoom 是唯一低成本方案 ----
+   窄屏阶梯降档，避免放大后 1240px 内容区在视口里放不下。 */
+@media (min-width: 1024px) and (max-width: 1599.98px) {
+  body { zoom: 1.1; }
+}
+@media (min-width: 1600px) {
+  body { zoom: 1.25; }
+}
