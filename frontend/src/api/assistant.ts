@@ -12,6 +12,8 @@ export async function* askAssistant(
   question: string,
   context = '',
   signal?: AbortSignal,
+  document_id?: string,
+  clause_id?: string | null,
 ): AsyncGenerator<AssistantEvent> {
   yield* sseStream<AssistantEvent>(
     ASK_ENDPOINT,
@@ -21,7 +23,7 @@ export async function* askAssistant(
         'Content-Type': 'application/json',
         'X-Session-Id': getSessionId(),
       },
-      body: JSON.stringify({ question, context }),
+      body: JSON.stringify({ question, context, document_id, clause_id }),
       signal,
     },
     '答疑请求失败',

@@ -154,3 +154,27 @@ async def test_multi_query_retrieval_merges_and_dedupes():
     assert len(retriever.queries) == 2
     assert [c.chunk_id for c in chunks] == ["a", "b"]
     assert chunks[0].score == 0.9
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name,args,count,ok", [
+    ("calculate_rent", {}, 1, True), ("other", {}, 1, False),
+    ("calculate_rent", {"amount": 3}, 1, False), ("calculate_rent", {}, 2, False),
+])
+async def test_tool_scope_and_roundtrip(name, args, count, ok):
+    from types import SimpleNamespace as NS
+    client = LLMClient()
+    messages = []
+
+    async def create(**kw):
+        messages.append(list(kw["messages"]))
+        call = NS(id="id", function=NS(name=name, arguments=json.dumps(args)))
+        msg = NS(tool_calls=[call]*count if len(messages)==1 else None, content="6400")
+        return NS(choices=[NS(message=msg)])
+
+    client._client = NS(chat=NS(completions=NS(create=create)))
+    if ok:
+        assert await client.rent_tool("多少", lambda: "6400") == "6400"
+        assert messages[1][-1]["role"] == "tool"
+    else:
+        with pytest.raises(ValueError):
+            await client.rent_tool("多少", lambda: pytest.fail("invalid tool executed"))

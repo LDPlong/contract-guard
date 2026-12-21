@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useReviewStore } from '@/stores/review'
 import { askAssistant } from '@/api/assistant'
 import { useAppStore } from '@/stores/app'
 import type { LawRef } from '@/types'
@@ -16,6 +17,7 @@ interface ChatMessage {
 }
 
 const route = useRoute()
+const review = useReviewStore()
 const app = useAppStore()
 
 // 开合状态放全局：审查台里的内联入口也要能唤起它
@@ -38,6 +40,7 @@ let seq = 0
 let controller: AbortController | null = null
 
 const SUGGESTIONS = [
+  '请试算当前条款的费用',
   '房东不退押金合法吗',
   '试用期最长能约定多久',
   '合同里写"概不退款"有效吗',
@@ -76,6 +79,12 @@ onBeforeUnmount(() => {
   controller?.abort()
 })
 
+watch(() => route.fullPath, () => {
+  controller?.abort()
+  messages.value = []
+  input.value = ''
+  app.closeAssistant()
+})
 watch(open, (value) => {
   document.body.classList.toggle('overflow-hidden', value && window.innerWidth < 640)
   if (value) {
@@ -90,21 +99,23 @@ async function send(text?: string) {
 
   input.value = ''
   messages.value.push({ id: ++seq, role: 'user', text: question, refs: [] })
-  const reply: ChatMessage = {
+  const draft: ChatMessage = {
     id: ++seq,
     role: 'assistant',
     text: '',
     refs: [],
     pending: true,
   }
-  messages.value.push(reply)
+  messages.value.push(draft)
+  const reply = messages.value[messages.value.length-1]
   sending.value = true
   stage.value = '检索法规'
   scrollToBottom()
 
   controller = new AbortController()
   try {
-    for await (const frame of askAssistant(question, app.assistantContext, controller.signal)) {
+    for await (const frame of askAssistant(question, app.assistantContext, controller.signal,
+      review.document?.id, review.activeClauseId)) {
       if (frame.event === 'refs') {
         stage.value = '组织回答'
       } else {

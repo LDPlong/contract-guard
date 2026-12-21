@@ -104,6 +104,7 @@ onBeforeUnmount(() => {
           <details v-if="amounts.length" class="proof">
             <summary>核对租赁费用 · {{ amounts.length }} 项</summary>
             <Amounts :items="amounts" @locate="store.select"/>
+            <button class="plain" @click="app.openAssistant('租赁费用试算')">向助手询问试算依据</button>
           </details>
           <small v-if="amountError">暂时无法获取试算依据，请核对原文。</small>
           <section class="noteBody" aria-live="polite">

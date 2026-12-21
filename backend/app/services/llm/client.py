@@ -181,6 +181,35 @@ class LLMClient:
 
         raise LLMFailed(f"模型调用失败：{type(last_error).__name__ if last_error else 'unknown'}")
 
+    async def rent_tool(self, question: str, calculate: Callable[[], str]) -> str:
+        """One read-only tool. No model-supplied identifiers, facts or arithmetic."""
+        api = self._ensure_client().chat.completions.create
+        messages = [
+            {"role": "system", "content": "调用 calculate_rent 一次读取当前条款费用。不可自行补数字。"},
+            {"role": "user", "content": question},
+        ]
+        tool = {"type": "function", "function": {
+            "name": "calculate_rent", "description": "核对用户已选租赁条款的金额与条件",
+            "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+        }}
+        options = dict(model=self.settings.llm_model, max_tokens=512, temperature=0)
+        async with await _get_semaphore(self.settings.llm_max_concurrency):
+            turn = await api(**options, messages=messages, tools=[tool])
+            message = turn.choices[0].message
+            calls = message.tool_calls or []
+            if len(calls) != 1 or calls[0].function.name != "calculate_rent":
+                raise ValueError("unexpected tool call")
+            if json.loads(calls[0].function.arguments) != {}:
+                raise ValueError("unexpected tool parameters")
+            report = calculate()
+            result = await api(**options, messages=[*messages, message, {
+                "role": "tool", "tool_call_id": calls[0].id, "content": report,
+            }])
+            if result.choices[0].message.tool_calls:
+                raise ValueError("second tool call refused")
+            # 保留计算器的精确输出，避免二次生成改写数字。
+            return report
+
     async def chat_json(
         self,
         system: str,
