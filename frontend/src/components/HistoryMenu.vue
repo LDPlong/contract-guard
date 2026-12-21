@@ -9,6 +9,9 @@ import type { DocumentListItem } from '@/types'
  * 顶栏「我的审查」：本会话审查过的合同，点击直达回看。
  * 回看逻辑在审查页里（resume：有结果直接展示，不重跑）。
  */
+import { useNotes } from '@/stores/notes'
+import { request } from '@/api/http'
+const notes=useNotes()
 const router = useRouter()
 const open = ref(false)
 const loading = ref(false)
@@ -52,6 +55,15 @@ async function toggle() {
   }
 }
 
+async function remove(item: DocumentListItem) {
+  if (!confirm('删除文件及其审查记录？本机已导出的文件不会被删除。')) return
+  try {
+    await request({url:'/documents/'+item.document_id,method:'DELETE'})
+    notes.forget(item.document_id)
+    items.value=items.value.filter(d=>d!==item)
+    if (router.currentRoute.value.path.includes(item.document_id)||router.currentRoute.value.name==='home') location.assign('/')
+  } catch { alert('未能删除文档，请重试。') }
+}
 function go(item: DocumentListItem) {
   open.value = false
   void router.push(`/review/${item.document_id}`)
@@ -76,7 +88,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="relative hidden sm:block">
+  <div ref="root" class="relative">
     <button
       type="button"
       class="flex items-center gap-1 text-[12px] text-ink-soft transition-colors hover:text-ink"
@@ -90,7 +102,7 @@ onBeforeUnmount(() => {
 
     <div
       v-if="open"
-      class="absolute right-0 top-8 z-40 w-[280px] border border-line bg-white shadow-lift"
+      class="history-list absolute right-0 top-8 z-40 w-[280px] border border-line bg-white shadow-lift"
       role="menu"
       aria-label="审查记录"
     >
@@ -118,8 +130,13 @@ onBeforeUnmount(() => {
               <span>{{ timeAgo(item.created_at) }}</span>
             </span>
           </button>
+          <button class="text-risk-high px-4 text-xs" @click="remove(item)">删除记录</button>
         </li>
       </ul>
     </div>
   </div>
 </template>
+<style>
+footer .history-list{bottom:36px;top:auto;left:0}
+@media(max-width:760px){.history-list,footer .history-list{position:fixed;top:15%;bottom:auto;left:5%;width:90vw;z-index:99}}
+</style>

@@ -8,6 +8,9 @@ import HistoryMenu from '@/components/HistoryMenu.vue'
 import { onGlobalError } from '@/lib/errorBus'
 import { useAppStore } from '@/stores/app'
 
+import NoteSheet from '@/components/NoteSheet.vue'
+import { useNotes } from '@/stores/notes'
+const notes=useNotes()
 const app = useAppStore()
 const route = useRoute()
 const router = useRouter()
@@ -47,7 +50,7 @@ onMounted(() => {
       <nav aria-label="主导航">
         <button v-for="(name,i) in navigation" :key="name" :class="{active:route.name===['home','review','compare'][i]}" @click="navigate(i)">{{ name }}</button>
       </nav>
-      <button class="my" @click="navigate(1)"><PencilLine/>沟通笺</button>
+      <button class="my" @click="notes.opened=true"><PencilLine/>沟通笺<span v-if="notes.count" class="counter">{{ notes.count }}</span></button>
       <button class="mobile plain" aria-label="菜单" @click="menu?.showModal()"><Menu/></button>
       <dialog ref="menu" aria-label="导航">
         <div class="between dlgtitle"><h2>目录</h2><button class="close" aria-label="关闭" @click="menu?.close()"><X/></button></div>
@@ -76,6 +79,7 @@ onMounted(() => {
     </main>
 
     <AssistantDock />
+    <NoteSheet />
 
     <footer class="app-chrome mt-auto border-t border-line">
       <div

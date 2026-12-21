@@ -8,6 +8,8 @@ import { prepareFile, sampleFile } from '@/lib/samples'
 import { confirmPair, changedRange, type Pair } from '@/lib/compare'
 import type { DocumentDetail, DocumentListItem, ReviewDetail } from '@/types'
 
+import { useNotes } from '@/stores/notes'
+const notes=useNotes()
 const route = useRoute()
 const router = useRouter()
 const sides = [0,1] as const
@@ -78,6 +80,7 @@ async function load() {
   const token=++ticket
   worker?.terminate()
   docs.value=[]
+  notes.docs=[]
   rows.value=[]
   undo.value=[]
   picker.value?.close()
@@ -99,6 +102,7 @@ async function load() {
         throw Error('请选择两份不同文件，且合同类型相同。')
       loaded.push(d)
       docs.value=loaded.slice()
+      notes.docs=loaded.map(d=>d.id)
       const side=loaded.length-1
       void readReport(d,side,token)
       if (d.contract_type==='lease') void fetchAmounts(d.id).then(items=>{
@@ -126,7 +130,7 @@ function risk(row:Pair) {
 }
 onMounted(load)
 watch(()=>route.path,load)
-onBeforeUnmount(()=>{ticket++;worker?.terminate()})
+onBeforeUnmount(()=>{notes.docs=[]; ticket++;worker?.terminate()})
 </script>
 <template>
   <div class="fp wide compare">

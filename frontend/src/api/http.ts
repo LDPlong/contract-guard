@@ -4,7 +4,12 @@ import type { Envelope } from '@/types'
 const SESSION_KEY = 'cg_session_id'
 
 /** 匿名 session：仅用于隔离历史记录，不做身份认证（文档 6.1 约定 3） */
+let temporary=''
 export function getSessionId(): string {
+  try { return storedSession() }
+  catch { return temporary ||= crypto.randomUUID() }
+}
+function storedSession(): string {
   // 仅开发环境：URL 带 ?sid= 时固定会话，方便联调与截图（生产构建里这段被摇掉）
   if (import.meta.env.DEV) {
     const override = new URLSearchParams(location.search).get('sid')

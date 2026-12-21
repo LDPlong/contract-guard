@@ -116,7 +116,7 @@ export const useReviewStore = defineStore('review', {
      * 进入审查页：有已完成的记录就直接回看，没有才跑一次新的。
      * 之前每次刷新都重跑，一次十秒加几万 token，回看历史完全没必要。
      */
-    async resume(documentId: string) {
+    async resume(documentId: string, reviewId?:string) {
       const load = this.load(documentId)
       const ticket = generation
       await load
@@ -125,7 +125,7 @@ export const useReviewStore = defineStore('review', {
       try {
         const history = await listDocumentReviews(documentId)
         if (ticket !== generation) return
-        const last = history.find((h) => h.status === 'done' || h.status === 'partial')
+        const last = history.find((h) => (!reviewId || h.review_id===reviewId) && (h.status === 'done' || h.status === 'partial'))
         if (!last) {
           // 首次审查由用户确认，刷新或历史异常不得触发付费请求。
           return

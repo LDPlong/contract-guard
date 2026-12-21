@@ -12,6 +12,8 @@ import { useAppStore } from '@/stores/app'
 import Amounts from '@/components/Amounts.vue'
 import { fetchAmounts, type Amount } from '@/api/review'
 
+import { question, useNotes } from '@/stores/notes'
+const notes=useNotes()
 const amounts = ref<Amount[]>([])
 const amountError = ref(false)
 watch(() => store.document, async d => {
@@ -33,6 +35,8 @@ const types = {lease:'房屋租赁', labor:'劳动合同', prepaid:'预付消费
 const index = ref(0)
 const current = computed(() => store.findings[index.value])
 const source = computed(() => store.document?.clauses.find(c => c.id === current.value?.clause_id))
+const noteId=computed(()=>current.value && store.reviewId && store.phase==='done'
+  ? notes.keyFor(props.docId,store.reviewId,current.value) : '')
 function move(next:number) {
   if (next < 0 || next >= store.findings.length) return
   index.value = next
@@ -48,10 +52,12 @@ function focusFinding() {
   move(Math.max(0,target))
   if (target < 0 && typeof route.query.clause === 'string') store.select(route.query.clause)
 }
-watch(() => props.docId, id => {
+watch(() => [props.docId,route.query.review], () => {
+  const id=props.docId
+  notes.docs=[id]
   app.closeAssistant()
   index.value = 0
-  void store.resume(id)
+  void store.resume(id,typeof route.query.review==="string"?route.query.review:undefined)
 }, {immediate:true})
 watch(() => [store.phase,route.query.finding,route.query.clause], focusFinding)
 watch(current, f => {if (f) store.select(f.clause_id)})
@@ -71,6 +77,7 @@ onMounted(() => window.addEventListener('keydown',keys))
 onBeforeUnmount(() => {
   window.removeEventListener('keydown',keys)
   store.abortStream()
+  notes.docs=[]
   store.reset()
   app.closeAssistant()
 })
@@ -140,9 +147,10 @@ onBeforeUnmount(() => {
               </details>
               <blockquote class="question">
                 <strong>可以这样问对方</strong>
-                <p>{{ current.negotiation_tip || current.suggestion || '能否把这项约定再写具体一些？' }}</p>
+                <p>{{ question(current) }}</p>
               </blockquote>
               <div class="actions wrap">
+                <button v-if="noteId" class="btn pine-fill" @click="notes.toggle(noteId)">{{ noteId in notes.flags?'已收录 · 移除':'记到沟通笺' }}</button>
                 <button class="plain" @click="app.openAssistant(current.title+' '+current.reason)"><MessageCircle/>继续追问</button>
               </div>
             </template>
