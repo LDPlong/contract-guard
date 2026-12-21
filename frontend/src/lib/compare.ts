@@ -95,3 +95,23 @@ export function changedRange(a:string,b:string) {
   while(end<a.length-start && end<b.length-start && a[a.length-1-end]===b[b.length-1-end]) end++
   return [a.slice(0,start),a.slice(start,a.length-end),a.slice(a.length-end)]
 }
+
+export function confirmPair(rows: Pair[],left: string[],right: string[]): Pair[] {
+  if (!left.length || !right.length) throw Error('请选择两侧条款')
+  const rest: Pair[]=[]
+  let position=-1
+  let matched=0
+  for(const row of rows) {
+    const a=row.left.filter(id=>!left.includes(id))
+    const b=row.right.filter(id=>!right.includes(id))
+    const count=row.left.length+row.right.length-a.length-b.length
+    if (!count) {rest.push(row);continue}
+    if (row.state==='手动配对') throw Error('条款已占用，请先解除配对')
+    matched+=count
+    if(position===-1) position=rest.length
+    if(a.length || b.length) rest.push({left:a,right:b,state:'待核对',reason:'原有配对已调整'})
+  }
+  if(matched!==left.length+right.length) throw Error('条款已失效或重复')
+  rest.splice(position,0,{left:[...left],right:[...right],state:'手动配对',reason:'用户已核对位置'})
+  return rest
+}

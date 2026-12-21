@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowLeftRight, Upload } from 'lucide-vue-next'
 import { fetchDocument, fetchReview, listDocumentReviews, listDocuments } from '@/api/review'
 import { prepareFile, sampleFile } from '@/lib/samples'
-import { changedRange, type Pair } from '@/lib/compare'
+import { confirmPair, changedRange, type Pair } from '@/lib/compare'
 import type { DocumentDetail, DocumentListItem, ReviewDetail } from '@/types'
 
 const route = useRoute()
@@ -17,6 +17,19 @@ const reports = ref<(ReviewDetail|null)[]>([null,null])
 const error = ref('')
 const status = ref('')
 const rows = ref<Pair[]>([])
+const picker=ref<HTMLDialogElement>()
+const selections=ref<string[][]>([[],[]])
+const undo=ref<Pair[][]>([])
+function occupied(i:number,id:string) {
+  return rows.value.some(row=>row.state==='手动配对' && idsFor(row,i).includes(id))
+}
+function applySelection() {
+  const [a,b]=sides.map(i=>docs.value[i]!.clauses.map(c=>c.id).filter(id=>selections.value[i].includes(id)))
+  const next=confirmPair(rows.value,a,b)
+  undo.value.push(rows.value)
+  rows.value=next
+  picker.value?.close()
+}
 const showAll = ref(false)
 const visible = computed(()=>rows.value.filter(row=>showAll.value || row.state!=='未变'))
 let ticket = 0
@@ -64,6 +77,8 @@ async function load() {
   worker?.terminate()
   docs.value=[]
   rows.value=[]
+  undo.value=[]
+  picker.value?.close()
   reports.value=[null,null]
   status.value='正在读取…'
   error.value=''
@@ -136,6 +151,9 @@ onBeforeUnmount(()=>{ticket++;worker?.terminate()})
       </div>
       <div v-if="rows.length" class="switches between wrap">
         <b>{{ rows.filter(r=>r.state!=='未变').length }} 处变化或待核对</b>
+        <button class="plain" @click="selections=[[],[]];picker?.showModal()">手动配对</button>
+        <button v-if="undo.length" class="plain" @click="rows=undo.pop()!">撤销上次配对</button>
+        <button v-if="undo.length" class="plain" @click="rows=undo[0];undo=[]">恢复自动结果</button>
         <label><input type="checkbox" v-model="showAll"> 显示未变</label>
       </div>
       <div v-for="(row,n) in visible" :key="n" class="spread pair">
@@ -152,6 +170,20 @@ onBeforeUnmount(()=>{ticket++;worker?.terminate()})
         </section>
       </div>
     </div>
+    <dialog ref="picker" aria-label="手动配对">
+      <h2>手动配对</h2>
+      <p>分别选择两侧条款，可将拆开的多段合并核对。仅对本次对照有效。</p>
+      <section v-for="i in sides" :key="i">
+        <b>{{ names[i] }}</b>
+        <div class="max-h-44 overflow-y-auto my-2">
+          <label v-for="c in docs[i]?.clauses" :key="c.id" class="block cursor-pointer p-2 border-b">
+            <input v-model="selections[i]" type="checkbox" :value="c.id" :disabled="occupied(i,c.id)"> {{ c.text }}
+          </label>
+        </div>
+      </section>
+      <div class="actions"><button class="btn pine-fill" @click="applySelection" :disabled="!selections.every(s=>s.length)">确认配对</button>
+      <button class="plain" @click="picker?.close()">取消</button></div>
+    </dialog>
     <div class="bar">
       <b v-if="status" role="status">{{ status }}</b>
       <p v-else-if="rows.length && !visible.length">未发现正文变化。</p>
