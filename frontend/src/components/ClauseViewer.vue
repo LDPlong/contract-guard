@@ -31,6 +31,11 @@ const metas = ref<PageMeta[]>([])
 const mode = ref<'text' | 'pdf'>('text')
 const pdfState = ref<'idle' | 'loading' | 'ready' | 'failed'>('idle')
 const zoom = ref(1)
+const pageNumber = ref(1)
+watch(pageNumber, async () => {
+  await nextTick()
+  if (mode.value === 'pdf') await paintPages()
+})
 
 let pdfDoc: any = null
 
@@ -151,7 +156,7 @@ async function upgradeToPdf() {
     metas.value = pages
 
     // 小屏留在条款视图：原版 PDF 在 390 宽下缩放后字太小，没有阅读价值
-    if (window.innerWidth >= 640) mode.value = 'pdf'
+    // 用户选择原版时再渲染所在页。
     await nextTick()
 
     const firstPage = paintPages()
@@ -248,7 +253,7 @@ watch(
     // 路由参数变化会复用组件实例，必须先清掉上一份 PDF，否则 upgradeToPdf 的
     // idle 守卫会拦住重载，页面停留在旧文档上
     teardownPdf()
-    void upgradeToPdf()
+    if (props.document?.mime_type === 'application/pdf') void upgradeToPdf()
   },
   { immediate: true },
 )
@@ -291,7 +296,7 @@ function reflow(text: string): string {
 }
 
 function pick(clause: Clause) {
-  if (!props.highlights[clause.id]) return
+
   emit('select', clause.id)
 }
 
@@ -299,6 +304,7 @@ watch(
   () => props.activeClauseId,
   async (id) => {
     if (!id) return
+    pageNumber.value = clauses.value.find(c => c.id === id)?.page_no || 1
     await nextTick()
     const el = scroller.value?.querySelector<HTMLElement>(`[data-clause-id="${id}"]`)
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -344,9 +350,14 @@ watch(
 
     <div class="min-h-0 flex-1 overflow-auto bg-paper-deep p-4">
       <!-- 原版页面：canvas + bbox 叠层 -->
+      <div v-if="mode === 'pdf'" class="between">
+        <button :disabled="pageNumber<=1" @click="pageNumber--">上一页</button>
+        {{ pageNumber }} / {{ metas.length }}
+        <button :disabled="pageNumber>=metas.length" @click="pageNumber++">下一页</button>
+      </div>
       <div v-if="mode === 'pdf'" ref="canvasHost" class="mx-auto flex flex-col items-center gap-3">
         <div
-          v-for="meta in metas"
+          v-for="meta in metas.filter(m => m.no===pageNumber)"
           :key="meta.no"
           class="relative bg-white shadow-page"
         >
@@ -372,6 +383,7 @@ watch(
           v-for="clause in clauses"
           :key="clause.id"
           :data-clause-id="clause.id"
+          role="button" tabindex="0" @keydown.enter="pick(clause)"
           class="border-l-2 py-2 pl-3.5 pr-2 transition-colors duration-200"
           :class="[
             highlights[clause.id] ? 'cursor-pointer hover:bg-white/70' : '',
@@ -379,12 +391,12 @@ watch(
           ]"
           :style="{
             borderLeftColor: EDGE[highlights[clause.id] ?? 'none'],
-            background: activeClauseId === clause.id ? '#fff' : COLOR[highlights[clause.id] ?? 'none'],
+            background: activeClauseId === clause.id ? '#f4ebd6' : COLOR[highlights[clause.id] ?? 'none'],
           }"
           @click="pick(clause)"
         >
           <p v-if="clause.clause_no" class="mb-1 font-serif text-[11.5px] tracking-wide text-ink-faint">
-            {{ clause.clause_no }}
+            {{ clause.clause_no }} · 第 {{ clause.page_no }} 页 {{ highlights[clause.id] ? " · 有批注" : "" }}
           </p>
           <p class="whitespace-pre-wrap text-[15px] leading-[1.9] text-ink-soft">
             {{ reflow(clause.text) }}

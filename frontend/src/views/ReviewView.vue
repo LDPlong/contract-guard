@@ -1,348 +1,149 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { ArrowLeft, MessageCircle, Printer, RefreshCw, TriangleAlert } from 'lucide-vue-next'
-import { RouterLink } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ArrowLeft, FileDiff, Printer, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-vue-next'
 import AgentTrace from '@/components/AgentTrace.vue'
 import ClauseViewer from '@/components/ClauseViewer.vue'
-import FindingPanel from '@/components/FindingPanel.vue'
+import HistoryMenu from '@/components/HistoryMenu.vue'
 import ReportSheet from '@/components/ReportSheet.vue'
-import SafetyScore from '@/components/SafetyScore.vue'
 import { useReviewStore } from '@/stores/review'
 import { useAppStore } from '@/stores/app'
 
 const props = defineProps<{ docId: string }>()
 const store = useReviewStore()
 const app = useAppStore()
-
-const TYPE_LABEL: Record<string, string> = {
-  lease: '房屋租赁合同',
-  labor: '实习 / 劳动合同',
-  prepaid: '培训贷 / 预付卡',
-  unknown: '未识别类型',
+const route = useRoute()
+const router = useRouter()
+const labels = {high:'高风险', medium:'中风险', low:'提示', none:'待复核'}
+const types = {lease:'房屋租赁', labor:'劳动合同', prepaid:'预付消费', unknown:'未识别类型'}
+const index = ref(0)
+const current = computed(() => store.findings[index.value])
+const source = computed(() => store.document?.clauses.find(c => c.id === current.value?.clause_id))
+function move(next:number) {
+  if (next < 0 || next >= store.findings.length) return
+  index.value = next
+  store.select(current.value?.clause_id ?? null)
 }
-
-const title = computed(() => store.document?.filename ?? '加载中…')
-
-const stats = computed(() => {
-  const counter = { high: 0, medium: 0, low: 0, pending: 0 }
-  for (const f of store.findings) {
-    if (f.confidence < 0.6) counter.pending += 1
-    else if (f.risk_level === 'high') counter.high += 1
-    else if (f.risk_level === 'medium') counter.medium += 1
-    else if (f.risk_level === 'low') counter.low += 1
-  }
-  return counter
-})
-
-const CN_DIGIT: Record<string, number> = {
-  零: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9,
+function select(id:string|null) {
+  const n = store.findings.findIndex(f => f.clause_id === id)
+  if (n >= 0) move(n)
+  else store.select(id)
 }
-
-/** "第三条" / "第十一条" / "第11条" → 3 / 11 / 11；解析不出来的一律排到最后 */
-function clauseOrdinal(label: string): number {
-  const m = label.match(/第\s*([0-9]+|[零一二三四五六七八九十百]+)\s*条/)
-  if (!m) return Number.MAX_SAFE_INTEGER
-  const raw = m[1]
-  if (/^[0-9]+$/.test(raw)) return Number(raw)
-
-  // 中文数字按 百 / 十 / 个 逐段累加，够用到"第一百二十条"
-  let total = 0
-  let section = 0
-  for (const ch of raw) {
-    if (ch === '百') {
-      total += (section || 1) * 100
-      section = 0
-    } else if (ch === '十') {
-      total += (section || 1) * 10
-      section = 0
-    } else {
-      section = CN_DIGIT[ch] ?? 0
-    }
-  }
-  return total + section
+function focusFinding() {
+  const target = store.findings.findIndex(f => f.id === route.query.finding || f.clause_id === route.query.clause)
+  move(Math.max(0,target))
+  if (target < 0 && typeof route.query.clause === 'string') store.select(route.query.clause)
 }
-
-// 手机上 chips 最多先给 4 个，其余折叠
-const MOBILE_CHIP_LIMIT = 4
-const chipsExpanded = ref(false)
-
-const LEVEL_WEIGHT: Record<string, number> = { high: 3, medium: 2, low: 1, none: 0 }
-
-/**
- * 一条条款可能命中多个审查项（第八条同时中了违约金和解除权），
- * chips 按条款去重、留最严重那条，否则同一句话会出现两次，点了还跳同一处。
- */
-const riskyClauses = computed(() => {
-  const byClause = new Map<string, {
-    id: string
-    no: string
-    level: string
-    title: string
-    confidence: number
-    basis: string
-    count: number
-  }>()
-
-  for (const f of store.findings) {
-    if (!f.clause_id) continue
-    const prev = byClause.get(f.clause_id)
-    if (prev) {
-      prev.count += 1
-      if ((LEVEL_WEIGHT[f.risk_level] ?? 0) > (LEVEL_WEIGHT[prev.level] ?? 0)) {
-        prev.level = f.risk_level
-        prev.title = f.title
-        prev.confidence = f.confidence
-        prev.basis = f.legal_basis[0]?.article ?? ''
-      }
-      continue
-    }
-    byClause.set(f.clause_id, {
-      id: f.clause_id,
-      no: f.clause_no ?? '未编号',
-      level: f.risk_level,
-      title: f.title,
-      confidence: f.confidence,
-      basis: f.legal_basis[0]?.article ?? '',
-      count: 1,
-    })
-  }
-
-  // 按条款序排，不按模型返回顺序：用户是照合同找条号的
-  return [...byClause.values()].sort((a, b) => clauseOrdinal(a.no) - clauseOrdinal(b.no))
-})
-
-const LEVEL_TEXT: Record<string, string> = {
-  high: '高风险',
-  medium: '中风险',
-  low: '低风险',
-  none: '待复核',
+watch(() => props.docId, id => {
+  app.closeAssistant()
+  index.value = 0
+  void store.resume(id)
+}, {immediate:true})
+watch(() => [store.phase,route.query.finding,route.query.clause], focusFinding)
+watch(current, f => {if (f) store.select(f.clause_id)})
+function keys(e:KeyboardEvent) {
+  if (app.assistantOpen || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey ||
+      (e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable]')) return
+  if (e.key==='ArrowRight') move(index.value+1)
+  if (e.key==='ArrowLeft') move(index.value-1)
 }
-
-const LEVEL_DOT: Record<string, string> = {
-  high: 'bg-risk-high',
-  medium: 'bg-risk-medium',
-  low: 'bg-risk-low',
-  none: 'bg-line-strong',
+function start() {
+  if (store.phase !== 'ready' && !confirm('重新审查将再次调用模型，继续吗？')) return
+  index.value = 0
+  void store.start()
 }
-const typeLabel = computed(() => TYPE_LABEL[store.document?.contract_type ?? 'unknown'])
-
-/**
- * 内联入口带上的上下文：助手是"就这份合同"回答，不是凭空答。
- * 只放类型、条数和前几条结论，后端还有 400 字上限，别写成整份合同。
- */
-const reviewContext = computed(() => {
-  const total = store.document?.clauses.length ?? 0
-  const top = store.findings.slice(0, 5).map((f) => {
-    const level = LEVEL_TEXT[f.risk_level] ?? ''
-    return `- ${f.clause_no || '未定位条款'}：${f.title}（${level}）`
-  })
-  return [
-    `当前审查的合同：${typeLabel.value}，共 ${total} 条条款。`,
-    top.length ? `已标出的风险：\n${top.join('\n')}` : '目前未标出明显风险。',
-  ].join('\n')
-})
-
-// 路由复用组件实例：必须监听 docId，从「审查记录」切到另一份合同时才能刷新
-watch(
-  () => props.docId,
-  (id) => {
-    if (id) void store.resume(id)
-  },
-  { immediate: true },
-)
-
+function printReport(){ window.print() }
+onMounted(() => window.addEventListener('keydown',keys))
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown',keys)
+  store.abortStream()
   store.reset()
+  app.closeAssistant()
 })
-
-const canExport = computed(() => store.phase === 'done' && store.findings.length > 0)
-
-/** 走浏览器打印为 PDF：临时改标题，存下来的文件名才是报告名而不是"合同风险审查" */
-function exportReport() {
-  if (!canExport.value) return
-  const original = document.title
-  const name = store.document?.filename?.replace(/\.[^.]+$/, '') ?? '合同'
-  document.title = `${name}-风险审查报告`
-  window.print()
-  document.title = original
-}
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-[1240px] px-4 py-5 sm:px-6 print:hidden">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex min-w-0 items-center gap-3">
-        <RouterLink
-          to="/"
-          class="flex h-8 w-8 shrink-0 items-center justify-center border border-line bg-white text-ink-soft transition-colors hover:border-line-strong hover:text-accent"
-          aria-label="返回上传"
-        >
-          <ArrowLeft :size="15" />
-        </RouterLink>
-        <div class="min-w-0">
-          <p class="truncate font-serif text-[15px] text-ink">{{ title }}</p>
-          <p class="mt-1 text-[11px] text-ink-faint">
-            {{ typeLabel }}
-            <span v-if="store.document"> · {{ store.document.clauses.length }} 条条款</span>
-          </p>
+  <div class="fp wide print:hidden">
+    <div class="between tools wrap">
+      <div class="fp-row trail"><button class="plain" @click="router.push('/')"><ArrowLeft/>首页</button>
+        <em>/</em>{{ store.document ? types[store.document.contract_type] : '读取中' }}<em>/</em>审阅手记</div>
+      <div class="actions wrap">
+        <HistoryMenu/>
+        <button v-if="store.phase==='done'" class="plain" @click="printReport"><Printer/>报告</button>
+        <button v-if="store.document?.mime_type==='application/pdf'" class="btn pine-fill" @click="router.push('/compare/'+docId)"><FileDiff/>对比修改稿</button>
+      </div>
+    </div>
+    <div v-if="store.error" role="alert" class="issue">
+      {{ store.error }} <button class="plain" @click="store.resume(docId)">重新读取</button>
+    </div>
+    <div v-if="store.document" class="folio">
+      <div class="spread">
+        <div class="page left">
+          <div class="running between"><span>合同原文</span><i>Original</i></div>
+          <h1 class="paper-title">{{ store.document.filename.replace(/\.[^.]+$/, '') }}</h1>
+          <ClauseViewer :key="docId" class="reader" :document-id="docId" :document="store.document"
+            :highlights="store.highlightedClauses" :active-clause-id="store.activeClauseId" @select="select"/>
         </div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-end gap-3">
-        <SafetyScore :score="store.score" :streaming="store.isStreaming" />
-        <button
-          v-if="canExport"
-          class="btn-ghost shrink-0 whitespace-nowrap !px-2.5 text-xs sm:!px-5"
-          title="用浏览器另存为 PDF，内容与本页一致"
-          aria-label="导出报告"
-          @click="exportReport"
-        >
-          <Printer :size="13" />
-          <span class="hidden sm:inline">导出报告</span>
-        </button>
-        <button
-          class="btn-ghost shrink-0 whitespace-nowrap !px-2.5 text-xs sm:!px-5"
-          :disabled="store.isStreaming || store.phase === 'loading'"
-          aria-label="重新审查"
-          @click="store.start()"
-        >
-          <RefreshCw :size="13" :class="store.isStreaming ? 'animate-spin' : ''" />
-          <span class="hidden sm:inline">重新审查</span>
-        </button>
-      </div>
-    </div>
-
-    <div
-      v-if="store.error"
-      class="mt-4 flex items-start gap-2 border border-risk-high/30 bg-risk-high/[0.04] px-3 py-2.5"
-    >
-      <TriangleAlert :size="14" class="mt-0.5 shrink-0 text-risk-high" />
-      <div class="flex-1">
-        <p class="text-[12px] text-ink">{{ store.error }}</p>
-        <p class="mt-1 text-[11px] text-ink-faint">
-          已获取的结论仍然保留，可点击「重新审查」再试一次。
-        </p>
-      </div>
-    </div>
-
-    <!-- 统计与条款导航：给"这份合同哪里有问题"一个总览入口 -->
-    <div
-      v-if="store.findings.length"
-      class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line py-2.5"
-    >
-      <div class="flex items-center gap-4 text-[11px]">
-        <span class="num text-ink-soft">高 {{ stats.high }}</span>
-        <span class="num text-ink-soft">中 {{ stats.medium }}</span>
-        <span class="num text-ink-soft">低 {{ stats.low }}</span>
-        <span v-if="stats.pending" class="num text-ink-faint">待复核 {{ stats.pending }}</span>
-      </div>
-
-      <div class="flex flex-1 flex-wrap items-center gap-1.5">
-        <span class="label mr-1">命中条款</span>
-        <div
-          v-for="(c, i) in riskyClauses"
-          :key="c.id"
-          class="group/chip relative"
-          :class="i >= MOBILE_CHIP_LIMIT && !chipsExpanded ? 'hidden sm:block' : ''"
-        >
-          <button
-            class="flex min-h-[32px] items-center gap-1.5 border px-2.5 py-1.5 text-[11px] transition-colors sm:min-h-0 sm:px-2 sm:py-0.5"
-            :class="
-              store.activeClauseId === c.id
-                ? 'border-ink bg-ink text-white'
-                : 'border-line text-ink-soft hover:border-line-strong'
-            "
-            @click="store.select(c.id)"
-          >
-            <span class="h-1 w-1 rounded-full" :class="LEVEL_DOT[c.level]" />
-            {{ c.no }}
-          </button>
-
-          <!-- 悬停预览：不必点进去就能看到结论 -->
-          <div
-            class="pointer-events-none absolute bottom-full z-10 mb-2 hidden w-[220px] border border-line bg-white p-2.5 opacity-0 shadow-lift transition-all duration-150 ease-calm group-hover/chip:-translate-y-0.5 group-hover/chip:opacity-100 sm:block"
-            :class="
-              i === riskyClauses.length - 1 ? 'left-auto right-0' : 'left-1/2 -translate-x-1/2'
-            "
-          >
-            <p class="flex items-center gap-1.5 text-[10px]">
-              <span class="h-1 w-1 rounded-full" :class="LEVEL_DOT[c.level]" />
-              <span class="text-ink-faint">{{ LEVEL_TEXT[c.level] ?? c.level }}</span>
-              <span v-if="c.basis" class="num text-ink-faint">· {{ c.basis }}</span>
-            </p>
-            <p class="mt-1 text-[11.5px] leading-snug text-ink">{{ c.title }}</p>
-            <p class="num mt-1 text-[10px] text-ink-faint">
-              置信度 {{ Math.round(c.confidence * 100) }}%
-            </p>
+        <div class="page right">
+          <i class="ribbon">{{ String(index+1).padStart(2,'0') }}</i>
+          <div class="running between"><span>审阅手记</span><i>Notes</i></div>
+          <section class="noteBody" aria-live="polite">
+            <template v-if="store.phase==='ready'">
+              <h2>先核对这份合同</h2>
+              <p>{{ store.document.pages.length }} 页 · {{ store.document.clauses.length }} 段 · {{ types[store.document.contract_type] }}</p>
+              <blockquote class="question"><strong>审查范围</strong>
+                <p>核对合同里的责任、期限和费用，逐条标出需要确认的问题。</p>
+              </blockquote>
+              <p v-if="store.document.contract_type==='unknown'">目前支持租赁、劳动与预付消费，请换一份合同。</p>
+              <template v-else>
+                <p>确认后会将相关文本交给外部模型分析。结果仅供阅读参考。</p>
+                <button class="btn pine-fill mt-5" @click="start">开始审查</button>
+              </template>
+            </template>
+            <template v-if="current">
+              <div class="noteLabel"><span>{{ labels[current.risk_level] }}</span>
+                {{ source ? (source.clause_no || '相关段落') + ' · 第 ' + source.page_no + ' 页' : '全文检查 · 未定位到具体条款' }}
+                <b v-if="current.needs_review">需复核</b>
+              </div>
+              <h2>{{ current.title }}</h2>
+              <p v-if="current.impact">{{ current.impact }}</p>
+              <p>{{ current.reason }}</p>
+              <details class="proof">
+                <summary>核对依据 · {{ current.legal_basis.length }} 条引用</summary>
+                <p v-if="source">相关段落（请复核定位） · {{ source.text }}</p>
+                <p v-for="b in current.legal_basis" :key="b.chunk_id">
+                  <RouterLink to="/laws">《{{ b.source }}》{{ b.article }}</RouterLink>　{{ b.quote }}
+                </p>
+                <p v-if="!current.legal_basis.length">暂无可核验的法条摘录，请结合原文自行核对。</p>
+                <p v-if="current.suggestion">{{ current.suggestion }}</p>
+              </details>
+              <blockquote class="question">
+                <strong>可以这样问对方</strong>
+                <p>{{ current.negotiation_tip || current.suggestion || '能否把这项约定再写具体一些？' }}</p>
+              </blockquote>
+              <div class="actions wrap">
+                <button class="plain" @click="app.openAssistant(current.title+' '+current.reason)"><MessageCircle/>继续追问</button>
+              </div>
+            </template>
+            <p v-else-if="store.phase==='done'">{{ store.score === null ? '本次结果需另行复核。' : '本次审查范围内暂未发现风险。' }}</p>
+            <AgentTrace v-if="store.isStreaming" :steps="store.steps" :progress="store.progress" :elapsed-ms="store.elapsedMs" :streaming="true"/>
+          </section>
+          <div v-if="store.findings.length" class="between flip">
+            <button :disabled="index===0" @click="move(index-1)"><ChevronLeft/>上一条</button>
+            <select aria-label="选择批注" class="jump" :value="index" @change="move(Number(($event.target as HTMLSelectElement).value))">
+              <option v-for="(f,i) in store.findings" :key="i" :value="i">{{ i+1 }} / {{ store.findings.length }}　{{ f.title }}</option>
+            </select>
+            <button :disabled="index+1>=store.findings.length" @click="move(index+1)">下一条<ChevronRight/></button>
           </div>
         </div>
-
-        <!-- 手机上默认只给 4 个，其余折起来，别让 chips 把结论顶到三屏之外 -->
-        <button
-          v-if="riskyClauses.length > MOBILE_CHIP_LIMIT"
-          class="text-[11px] text-accent transition-colors hover:text-ink sm:hidden"
-          @click="chipsExpanded = !chipsExpanded"
-        >
-          {{ chipsExpanded ? '收起' : `还有 ${riskyClauses.length - MOBILE_CHIP_LIMIT} 条` }}
-        </button>
       </div>
     </div>
-
-    <div class="mt-4 grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(360px,2fr)]">
-      <div class="order-2 h-[calc(100vh-214px)] min-h-[420px] lg:order-1">
-        <ClauseViewer
-          :document-id="store.documentId"
-          :document="store.document"
-          :highlights="store.highlightedClauses"
-          :active-clause-id="store.activeClauseId"
-          @select="store.select"
-        />
-      </div>
-
-      <div class="order-1 flex h-[calc(100vh-214px)] min-h-[420px] flex-col gap-2.5 overflow-hidden lg:order-2">
-        <AgentTrace
-          :steps="store.steps"
-          :progress="store.progress"
-          :elapsed-ms="store.elapsedMs"
-          :streaming="store.isStreaming"
-        />
-
-        <p
-          v-if="store.summary"
-          class="border border-line bg-white px-3.5 py-2.5 text-[12px] leading-[1.8] text-ink-soft"
-        >
-          {{ store.summary }}
-        </p>
-
-        <div class="min-h-0 flex-1 overflow-auto pr-0.5">
-          <FindingPanel
-            :findings="store.findings"
-            :active-id="store.activeClauseId"
-            :streaming="store.isStreaming"
-            @select="store.select"
-          />
-        </div>
-
-        <!-- 提问入口内联在右栏底部：既不遮结论，又带上「当前合同」这个上下文 -->
-        <button
-          class="flex w-full shrink-0 items-center justify-center gap-1.5 border border-line bg-white py-2.5 text-[12px] text-accent transition-colors hover:border-line-strong"
-          @click="app.openAssistant(reviewContext)"
-        >
-          <MessageCircle :size="12" />
-          就这份合同提问
-        </button>
-      </div>
+    <div v-if="store.phase==='done' || (store.phase==='error' && store.document)" class="between bar wrap">
+      <small>发现 {{ store.findings.length }} 项 · 待复核 {{ store.pendingReview }} 项　{{ store.stance }}</small>
+      <button class="plain" @click="start">重新审查</button>
     </div>
+    <p v-else-if="store.phase==='loading'" role="status">正在读取合同…</p>
   </div>
-
-  <!-- 打印时才出现：屏幕上的双栏布局带滚动容器，直接打印会被截断 -->
-  <ReportSheet
-    class="hidden px-[2mm] py-[2mm] print:block"
-    :document="store.document"
-    :findings="store.findings"
-    :score="store.score"
-    :summary="store.summary"
-    :stance="store.stance"
-    :open-question="store.openQuestion"
-  />
+  <ReportSheet v-if="store.phase==='done'" class="hidden print:block" :document="store.document" :findings="store.findings"
+    :score="store.score" :summary="store.summary" :stance="store.stance" :open-question="store.openQuestion"/>
 </template>

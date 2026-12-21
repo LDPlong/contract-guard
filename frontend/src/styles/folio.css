@@ -1335,3 +1335,25 @@ body,.fplus-shell,.page,.page.right,.spread {
 .fp .resume span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:760px){.fp .my svg{display:none}.head.fp{gap:8px}.fp .logo{white-space:nowrap}}
 @media print{.fplus-shell{background:white;overflow:visible}.fplus-shell:before{display:none}}
+.reader {height:clamp(385px,54vh,780px);background:transparent;border:0}
+.reader .bg-paper-deep{background:transparent;padding:12px 0}
+.reader [data-clause-id] p{font-family:var(--ser);font-size:16px;line-height:1.9;color:#273931}
+.reader [data-clause-id] p:first-child{font-size:14px;color:var(--gold)}
+.reader [role=button]{cursor:pointer}
+.reader button{white-space:nowrap}
+.proof{margin-top:16px;color:var(--pine)}
+.proof summary{cursor:pointer;font-size:15px}
+.proof p{font-size:14px;padding:8px 0}
+.proof a{text-decoration:underline}
+.jump{max-width:42%;background:transparent;min-height:42px;text-overflow:ellipsis}
+.fp .noteBody,.fp .paper-title{overflow-wrap:anywhere}
+.fp .flip button{min-height:44px;font-size:15px;gap:2px}
+@media(max-width:1023px){
+ .fp .spread{grid-template-columns:1fr}
+ .fp .page{min-height:0;padding:24px;background:#fffdf8}
+ .fp .page.right{border-top:1px solid var(--line);background:#fcf9ee}
+ .fp .reader{height:36vh;min-height:210px}
+ .fp .tools{gap:12px}
+ .fp .flip{position:sticky;bottom:0;background:#fcf9ee;z-index:1}
+ .fp .trail{font-size:16px}
+}
