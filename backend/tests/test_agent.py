@@ -169,6 +169,7 @@ async def test_workflow_emits_events_and_scores():
     assert done["safety_score"] == 88
     assert len(done["findings"]) == 1
     finding = done["findings"][0]
+    assert finding["legal_basis"][0]["quote"] == "条文"
     assert finding["clause_no"] == "第二条"
     assert finding["legal_basis"][0]["chunk_id"] == "civil_code:五百八十五"
 
@@ -207,6 +208,7 @@ async def test_workflow_drops_hallucinated_legal_basis():
     assert finding["legal_basis"] == []
     # 无依据时置信度必须被压到 0.5 以下
     assert finding["confidence"] <= 0.5
+    assert finding["needs_review"] and done["safety_score"] is None
 
 
 @pytest.mark.asyncio
@@ -232,7 +234,7 @@ async def test_workflow_marks_review_needed_on_bad_json():
     assert len(done["findings"]) == 1
     assert done["findings"][0]["risk_level"] == "none"
     assert done["findings"][0]["needs_review"] is True
-    assert done["safety_score"] == 100
+    assert done["safety_score"] is None
 
 
 @pytest.mark.asyncio

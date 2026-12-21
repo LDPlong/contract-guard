@@ -80,6 +80,7 @@ export interface LegalBasis {
 
 /** 8.5 结论 */
 export interface Finding {
+  item_id?: string | null
   id: string
   clause_id: string | null
   /** 条款编号，SSE 与回查接口都会带；缺失时为 null */

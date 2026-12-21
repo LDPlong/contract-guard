@@ -6,6 +6,7 @@ import json
 
 from pydantic import BaseModel
 
+from app.services.agent.prompts import PROMPT_VERSION
 from app.core.constants import Priority
 from app.models.review import Finding, Review
 
@@ -82,15 +83,21 @@ def to_review_out(review: Review) -> ReviewOut:
     findings = sorted(
         review.findings, key=lambda f: order.get(f.risk_level, 0), reverse=True
     )
+    current = review.prompt_version == PROMPT_VERSION
+    items = [to_finding_out(f) for f in findings]
+    if not current:
+        for item in items:
+            item.legal_basis = []
+            item.needs_review = True
     return ReviewOut(
         id=review.id,
         document_id=review.document_id,
-        status=review.status,
-        safety_score=review.safety_score,
-        summary=review.summary,
+        status=review.status if current else "partial",
+        safety_score=review.safety_score if current and review.status == "done" else None,
+        summary=review.summary if current else "旧版结果未核验引用，请重新审查。",
         model=review.model,
         prompt_version=review.prompt_version,
         checklist_version=review.checklist_version,
         latency_ms=review.latency_ms,
-        findings=[to_finding_out(f) for f in findings],
+        findings=items,
     )

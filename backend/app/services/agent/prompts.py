@@ -11,7 +11,7 @@ from app.services.parsing.models import Clause
 from app.services.rag.types import RetrievedChunk
 
 # 1.2：新增依据充分性闸门（零法条命中不下结论）与谈判优先级 / 可能影响派生字段。
-PROMPT_VERSION = "judge-1.2"
+PROMPT_VERSION = "judge-1.3"
 
 MAX_CLAUSE_CHARS = 400
 MAX_LAW_CHARS = 300

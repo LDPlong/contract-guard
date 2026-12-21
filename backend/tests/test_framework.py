@@ -149,7 +149,7 @@ async def test_zero_legal_basis_skips_model_and_marks_review():
             done = event["data"]
 
     assert done["needs_review"] == 1
-    assert done["safety_score"] == 100
+    assert done["safety_score"] is None
     assert "依据不足" in done["findings"][0]["title"]
     assert done["findings"][0]["risk_level"] == "none"
 

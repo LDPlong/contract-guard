@@ -26,6 +26,7 @@ const STEP_TITLES: Record<string, string> = {
 const RISK_ORDER: Record<RiskLevel, number> = { high: 3, medium: 2, low: 1, none: 0 }
 
 /** 进行中审查流的 AbortController：模块级，供 abortStream 使用 */
+let generation = 0
 let streamAbort: AbortController | null = null
 
 export const useReviewStore = defineStore('review', {
@@ -49,7 +50,7 @@ export const useReviewStore = defineStore('review', {
   getters: {
     isStreaming: (state) => state.phase === 'reviewing',
     highCount: (state) => state.findings.filter((f) => f.risk_level === 'high').length,
-    pendingReview: (state) => state.findings.filter((f) => f.confidence < 0.6).length,
+    pendingReview: (state) => state.findings.filter((f) => f.needs_review || f.confidence < 0.6).length,
     highlightedClauses(state): Record<string, RiskLevel> {
       const map: Record<string, RiskLevel> = {}
       for (const f of state.findings) {
@@ -66,6 +67,7 @@ export const useReviewStore = defineStore('review', {
   actions: {
     /** 中断进行中的 SSE 流：切文档/离开页面时防止晚到的帧写进新状态 */
     abortStream() {
+      generation++
       if (streamAbort) {
         streamAbort.abort()
         streamAbort = null
@@ -74,13 +76,18 @@ export const useReviewStore = defineStore('review', {
 
     async load(documentId: string) {
       this.abortStream()
+      const ticket = generation
+      this.$reset()
       this.documentId = documentId
       this.phase = 'loading'
       this.error = ''
       try {
-        this.document = await fetchDocument(documentId)
+        const doc = await fetchDocument(documentId)
+        if (ticket !== generation) return
+        this.document = doc
         this.phase = 'ready'
       } catch (err) {
+        if (ticket !== generation) return
         this.phase = 'error'
         this.error = err instanceof Error ? err.message : '文档加载失败'
       }
@@ -110,16 +117,21 @@ export const useReviewStore = defineStore('review', {
      * 之前每次刷新都重跑，一次十秒加几万 token，回看历史完全没必要。
      */
     async resume(documentId: string) {
-      await this.load(documentId)
+      const load = this.load(documentId)
+      const ticket = generation
+      await load
+      if (ticket !== generation) return
       if (this.phase !== 'ready') return
       try {
         const history = await listDocumentReviews(documentId)
+        if (ticket !== generation) return
         const last = history.find((h) => h.status === 'done' || h.status === 'partial')
         if (!last) {
-          void this.start()
+          // 首次审查由用户确认，刷新或历史异常不得触发付费请求。
           return
         }
         const detail = await fetchReview(last.review_id)
+        if (ticket !== generation || detail.document_id !== documentId) return
         this.reviewId = detail.id
         this.score = detail.safety_score
         this.summary = detail.summary ?? ''
@@ -135,14 +147,17 @@ export const useReviewStore = defineStore('review', {
         }))
         this.phase = 'done'
       } catch {
-        // 历史拉不到就退回重跑，不要让页面卡在空白
-        void this.start()
+        if (ticket !== generation) return
+        this.phase = 'error'
+        this.error = '未能读取历史，请重新加载。'
       }
     },
 
     async start() {
       if (this.phase === 'reviewing') return
       this.abortStream()
+      const ticket = generation
+      this.reviewId = null
       streamAbort = new AbortController()
       const startedFor = this.documentId
       this.phase = 'reviewing'
@@ -157,13 +172,13 @@ export const useReviewStore = defineStore('review', {
 
       const startedAt = performance.now()
       const timer = window.setInterval(() => {
-        this.elapsedMs = performance.now() - startedAt
+        if (ticket === generation) this.elapsedMs = performance.now() - startedAt
       }, 200)
 
       try {
         for await (const frame of streamReview(this.documentId, streamAbort?.signal)) {
           // 跨文档保护：用户已切到另一份合同时，晚到的帧直接丢弃
-          if (this.documentId !== startedFor) return
+          if (ticket !== generation || this.documentId !== startedFor) return
           const data = frame.data as Record<string, unknown>
           switch (frame.event) {
             case 'step': {
@@ -228,18 +243,19 @@ export const useReviewStore = defineStore('review', {
             }
           }
         }
+        if (ticket !== generation) return
         if (this.phase === 'reviewing') {
-          this.phase = this.findings.length ? 'done' : 'error'
+          this.phase = 'error'
           if (!this.error) this.error = '连接中断，已保留已获取的结论'
         }
       } catch (err) {
-        if (this.phase !== 'done') {
+        if (ticket === generation && this.phase !== 'done') {
           this.phase = 'error'
           this.error = err instanceof Error ? err.message : '审查请求失败'
         }
       } finally {
         window.clearInterval(timer)
-        this.elapsedMs = performance.now() - startedAt
+        if (ticket === generation) this.elapsedMs = performance.now() - startedAt
       }
     },
 

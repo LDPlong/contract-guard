@@ -28,6 +28,7 @@ from app.services.agent.tools import (
 )
 from app.services.llm.client import LLMClient
 from app.services.parsing.models import Clause
+from app.services.rag.types import RetrievedChunk
 from app.services.rag.retriever import get_retriever
 
 log = get_logger(__name__)
@@ -203,7 +204,7 @@ def _to_finding(
     item: ChecklistItem,
     payload: dict,
     primary: Candidate | None,
-    valid_chunk_ids: set[str],
+    evidence: dict[str, RetrievedChunk],
 ) -> FindingDraft:
     level = str(payload.get("risk_level", RiskLevel.NONE)).lower()
     if level not in VALID_LEVELS:
@@ -215,12 +216,12 @@ def _to_finding(
             continue
         chunk_id = str(entry.get("chunk_id", ""))
         # 只保留检索命中的 chunk，防止模型编造引用
-        if chunk_id and chunk_id in valid_chunk_ids:
+        if chunk := evidence.get(chunk_id):
             basis.append(
                 {
-                    "source": str(entry.get("source", ""))[:40],
-                    "article": str(entry.get("article", ""))[:32],
-                    "quote": str(entry.get("quote", ""))[:LEGAL_QUOTE_CHARS],
+                    "source": chunk.source,
+                    "article": chunk.article_no,
+                    "quote": chunk.content[:LEGAL_QUOTE_CHARS],
                     "chunk_id": chunk_id,
                 }
             )
@@ -249,6 +250,7 @@ def _to_finding(
             else None
         ),
         confidence=confidence,
+        needs_review=level != RiskLevel.NONE and (not basis or confidence < 0.6),
         clause_id=_clause_key(primary.clause) if primary else None,
         clause_seq=primary.clause.seq if primary else None,
         clause_no=primary.clause.clause_no if primary else None,
@@ -322,7 +324,7 @@ async def _judge_item(
 
     clause_list = [c.clause for c in candidates]
     user_prompt = build_user(item, clause_list, chunks)
-    valid_ids = {c.chunk_id for c in chunks}
+    evidence = {c.chunk_id: c for c in chunks}
 
     try:
         result = await asyncio.wait_for(
@@ -337,7 +339,7 @@ async def _judge_item(
         return _fallback_finding(item, "模型输出无法解析为约定 JSON，该项未完成判定。")
 
     payload = result.parsed or {}
-    return _to_finding(item, payload, _pick_primary(candidates, payload), valid_ids)
+    return _to_finding(item, payload, _pick_primary(candidates, payload), evidence)
 
 
 def _fallback_hit_none(item: ChecklistItem) -> FindingDraft:
@@ -385,12 +387,12 @@ def _dedupe(findings: list[FindingDraft]) -> list[FindingDraft]:
 
 
 def _build_summary(
-    findings: list[FindingDraft], score: int, needs_review: int, blank_template: bool = False
+    findings: list[FindingDraft], score: int | None, needs_review: int, blank_template: bool = False
 ) -> str:
     high = sum(1 for f in findings if f.risk_level == RiskLevel.HIGH)
     medium = sum(1 for f in findings if f.risk_level == RiskLevel.MEDIUM)
     low = sum(1 for f in findings if f.risk_level == RiskLevel.LOW)
-    parts = [f"安全分 {score}/100"]
+    parts = [f"安全分 {score}/100"] if score is not None else ["请核对以下项目"]
     parts.append(f"高风险 {high} 处、中风险 {medium} 处、低风险 {low} 处")
     if blank_template and needs_review:
         parts.insert(1, "本文件是未填写的合同模板")
@@ -509,12 +511,14 @@ async def run_review(
     needs_review = sum(1 for f in results if f.needs_review)
     missing_count = sum(
         1
-        for f in results
+        for f in findings
         if f.item_id
         and any(i.id == f.item_id and i.mode == "missing_check" for i in board.items)
         and f.risk_level != RiskLevel.NONE
     )
-    score = calc_safety_score(risk_levels_of([f.as_dict() for f in results]), missing_count)
+    score = None if needs_review or blank_template else calc_safety_score(
+        risk_levels_of([f.as_dict() for f in findings]), missing_count
+    )
 
     yield {
         "event": "done",
