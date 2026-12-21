@@ -115,7 +115,7 @@ async function send(text?: string) {
   controller = new AbortController()
   try {
     for await (const frame of askAssistant(question, app.assistantContext, controller.signal,
-      review.document?.id, review.activeClauseId)) {
+      review.document?.id, review.activeClauseId, review.masks)) {
       if (frame.event === 'refs') {
         stage.value = '组织回答'
       } else {

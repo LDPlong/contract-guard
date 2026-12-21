@@ -11,6 +11,8 @@ from fastapi import APIRouter, Header, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.base import get_session
 from app.services.document_service import get_document
+from types import SimpleNamespace
+from app.services.redaction import MaskPlan, apply_masks
 from app.services.rent import calculate_rent
 from app.services.llm.client import LLMClient
 from fastapi.responses import StreamingResponse
@@ -31,6 +33,7 @@ SSE_HEADERS = {
 
 
 class AskIn(BaseModel):
+    masks: MaskPlan | None = None
     document_id: str | None = None
     clause_id: str | None = None
     question: str = Field(min_length=1, max_length=assistant.MAX_QUESTION_CHARS)
@@ -52,8 +55,16 @@ async def ask(payload: AskIn, x_session_id: str | None = Header(default=None, al
         if payload.clause_id and not any(c.id == payload.clause_id for c in doc.clauses):
             raise BizError(ErrorCode.PARAM_INVALID, "请选择当前文档中的条款")
 
+    context = payload.context
+    clauses = doc.clauses if doc else []
+    if payload.masks:
+        texts, clean = apply_masks(clauses, payload.masks)
+        question, context = clean(question), clean(context)
+        clauses = [SimpleNamespace(id=c.id, clause_no=c.clause_no, text=text)
+                   for c, text in zip(clauses, texts)]
+
     def report() -> str:
-        entries = calculate_rent(doc.clauses, payload.clause_id)
+        entries = calculate_rent(clauses, payload.clause_id)
         if not entries:
             return "所选条款没有明确可试算的费用，请核对原文。"
         lines = []
@@ -73,7 +84,7 @@ async def ask(payload: AskIn, x_session_id: str | None = Header(default=None, al
                 answer = "模型工具暂时不可用，请直接展开手记的「核对租赁费用」查看规则试算。"
             yield sse_frame("answer", {"answer": answer, "refs": [], "scope_ok": True})
             return
-        async for event in assistant.stream_answer(question=question, context=payload.context):
+        async for event in assistant.stream_answer(question=question, context=context):
             yield sse_frame(event["event"], event["data"])
 
     return StreamingResponse(

@@ -10,7 +10,8 @@ import { useReviewStore } from '@/stores/review'
 import { useAppStore } from '@/stores/app'
 
 import Amounts from '@/components/Amounts.vue'
-import { fetchAmounts, type Amount } from '@/api/review'
+import PrivacyPreview from '@/components/PrivacyPreview.vue'
+import { type MaskPlan, fetchAmounts, type Amount } from '@/api/review'
 
 import { question, useNotes } from '@/stores/notes'
 const notes=useNotes()
@@ -67,10 +68,22 @@ function keys(e:KeyboardEvent) {
   if (e.key==='ArrowRight') move(index.value+1)
   if (e.key==='ArrowLeft') move(index.value-1)
 }
+const preview=ref<InstanceType<typeof PrivacyPreview>>()
+const action=ref<'review'|'ask'>('review')
+function approve(masks:MaskPlan) {
+  store.masks=masks
+  if(action.value==='review') void store.start()
+  else ask()
+}
+function ask(){
+  if(!store.masks){action.value='ask';preview.value?.open();return}
+  app.openAssistant(current.value ? (current.value.title+' '+current.value.reason).slice(0,400) : '租赁费用试算')
+}
 function start() {
   if (store.phase !== 'ready' && !confirm('重新审查将再次调用模型，继续吗？')) return
   index.value = 0
-  void store.start()
+  action.value='review'
+  preview.value?.open()
 }
 function printReport(){ window.print() }
 onMounted(() => window.addEventListener('keydown',keys))
@@ -98,6 +111,7 @@ onBeforeUnmount(() => {
       {{ store.error }} <button class="plain" @click="store.resume(docId)">重新读取</button>
     </div>
     <div v-if="store.document" class="folio">
+      <PrivacyPreview :key="docId" ref="preview" :doc="store.document" @approve="approve"/>
       <div class="spread">
         <div class="page left">
           <div class="running between"><span>合同原文</span><i>Original</i></div>
@@ -111,7 +125,7 @@ onBeforeUnmount(() => {
           <details v-if="amounts.length" class="proof">
             <summary>核对租赁费用 · {{ amounts.length }} 项</summary>
             <Amounts :items="amounts" @locate="store.select"/>
-            <button class="plain" @click="app.openAssistant('租赁费用试算')">向助手询问试算依据</button>
+            <button class="plain" @click="ask">向助手询问试算依据</button>
           </details>
           <small v-if="amountError">暂时无法获取试算依据，请核对原文。</small>
           <section class="noteBody" aria-live="polite">
@@ -124,7 +138,7 @@ onBeforeUnmount(() => {
               <p v-if="store.document.contract_type==='unknown'">目前支持租赁、劳动与预付消费，请换一份合同。</p>
               <template v-else>
                 <p>确认后会将相关文本交给外部模型分析。结果仅供阅读参考。</p>
-                <button class="btn pine-fill mt-5" @click="start">开始审查</button>
+                <button class="btn pine-fill mt-5" @click="start">预览遮盖并开始审查</button>
               </template>
             </template>
             <template v-if="current">
@@ -151,7 +165,7 @@ onBeforeUnmount(() => {
               </blockquote>
               <div class="actions wrap">
                 <button v-if="noteId" class="btn pine-fill" @click="notes.toggle(noteId)">{{ noteId in notes.flags?'已收录 · 移除':'记到沟通笺' }}</button>
-                <button class="plain" @click="app.openAssistant(current.title+' '+current.reason)"><MessageCircle/>继续追问</button>
+                <button class="plain" @click="ask"><MessageCircle/>继续追问</button>
               </div>
             </template>
             <p v-else-if="store.phase==='done'">{{ store.score === null ? '本次结果需另行复核。' : '本次审查范围内暂未发现风险。' }}</p>

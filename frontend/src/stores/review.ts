@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { fetchDocument, fetchReview, listDocumentReviews, streamReview } from '@/api/review'
+import { type MaskPlan, fetchDocument, fetchReview, listDocumentReviews, streamReview } from '@/api/review'
 import type { DocumentDetail, Finding, RiskLevel, StreamStep } from '@/types'
 
 export type ReviewPhase = 'loading' | 'ready' | 'reviewing' | 'done' | 'error'
@@ -32,6 +32,7 @@ let streamAbort: AbortController | null = null
 export const useReviewStore = defineStore('review', {
   state: () => ({
     documentId: '',
+    masks: undefined as MaskPlan|undefined,
     document: null as DocumentDetail | null,
     phase: 'loading' as ReviewPhase,
     steps: [] as TraceStep[],
@@ -176,7 +177,7 @@ export const useReviewStore = defineStore('review', {
       }, 200)
 
       try {
-        for await (const frame of streamReview(this.documentId, streamAbort?.signal)) {
+        for await (const frame of streamReview(this.documentId, streamAbort?.signal, this.masks)) {
           // 跨文档保护：用户已切到另一份合同时，晚到的帧直接丢弃
           if (ticket !== generation || this.documentId !== startedFor) return
           const data = frame.data as Record<string, unknown>

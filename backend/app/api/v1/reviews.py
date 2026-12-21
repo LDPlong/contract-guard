@@ -17,6 +17,7 @@ from app.core.logging import get_logger
 from app.models.base import get_session
 from app.services.agent.prompts import PROMPT_VERSION
 from app.schemas.review import to_review_out
+from app.services.redaction import MaskPlan, suggestions, apply_masks
 from app.services import document_service, review_service
 
 router = APIRouter(tags=["reviews"])
@@ -32,9 +33,17 @@ SSE_HEADERS = {
 }
 
 
+@router.get("/documents/{document_id}/mask-preview")
+async def preview(document_id: str, x_session_id: str | None = Header(default=None, alias=SESSION_HEADER),
+                  session: AsyncSession = Depends(get_session)):
+    doc = await document_service.get_document(session, document_id, x_session_id or "")
+    return ok(suggestions(doc.clauses))
+
+
 @router.post("/documents/{document_id}/review", summary="发起审查（SSE，8.3）")
 async def start_review(
     document_id: str,
+    masks: MaskPlan | None = None,
     x_session_id: str | None = Header(default=None, alias=SESSION_HEADER),
     session: AsyncSession = Depends(get_session),
 ):
@@ -49,8 +58,12 @@ async def start_review(
     if doc.contract_type not in SUPPORTED_CONTRACT_TYPES:
         raise UnsupportedContractType("暂不支持该合同类型，无法进入审查")
 
+    protected = None
+    if masks is not None:
+        texts, _ = apply_masks(doc.clauses, masks)
+        protected = {c.id: text for c, text in zip(doc.clauses, texts)}
     return StreamingResponse(
-        review_service.stream_review(document_id),
+        review_service.stream_review(document_id, protected),
         media_type="text/event-stream",
         headers=SSE_HEADERS,
     )

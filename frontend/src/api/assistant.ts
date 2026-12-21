@@ -1,3 +1,4 @@
+import type { MaskPlan } from './review'
 import { getSessionId } from '@/api/http'
 import { sseStream } from '@/lib/sse'
 import type { AssistantEvent, LawRef } from '@/types'
@@ -14,6 +15,7 @@ export async function* askAssistant(
   signal?: AbortSignal,
   document_id?: string,
   clause_id?: string | null,
+  masks?:MaskPlan,
 ): AsyncGenerator<AssistantEvent> {
   yield* sseStream<AssistantEvent>(
     ASK_ENDPOINT,
@@ -23,7 +25,7 @@ export async function* askAssistant(
         'Content-Type': 'application/json',
         'X-Session-Id': getSessionId(),
       },
-      body: JSON.stringify({ question, context, document_id, clause_id }),
+      body: JSON.stringify({ question, context, document_id, clause_id, masks }),
       signal,
     },
     '答疑请求失败',

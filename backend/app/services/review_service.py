@@ -134,7 +134,7 @@ async def _persist_result(
     await session.commit()
 
 
-async def stream_review(document_id: str) -> AsyncIterator[str]:
+async def stream_review(document_id: str, protected: dict[str, str] | None = None) -> AsyncIterator[str]:
     """产出 SSE 帧。调用前必须已完成文档状态与类型校验。"""
     started = time.perf_counter()
     review_id: str | None = None
@@ -151,6 +151,9 @@ async def stream_review(document_id: str) -> AsyncIterator[str]:
 
         clauses = _to_dataclass(sorted(doc.clauses, key=lambda c: c.seq))
         clause_id_by_seq = {c.seq: c.id for c in doc.clauses}
+        if protected is not None:
+            for clause in clauses:
+                clause.text = protected[clause_id_by_seq[clause.seq]]
         full_text = "\n".join(c.text for c in clauses)
 
         review = await _create_review(session, doc)

@@ -70,6 +70,16 @@ export async function fetchDocumentFile(documentId: string): Promise<ArrayBuffer
   return resp.data as ArrayBuffer
 }
 
+export interface MaskPlan {
+  version:string
+  confirmed:boolean
+  spans:{id:string;start:number;end:number}[]
+  extra:string[]
+}
+export function maskPreview(id:string) {
+  return request<Pick<MaskPlan,'version'|'spans'>>({url:'/documents/'+id+'/mask-preview',method:'GET'})
+}
+
 export const SSE_ENDPOINT = (documentId: string) => `/api/v1/documents/${documentId}/review`
 
 /**
@@ -78,6 +88,7 @@ export const SSE_ENDPOINT = (documentId: string) => `/api/v1/documents/${documen
 export async function* streamReview(
   documentId: string,
   signal?: AbortSignal,
+  masks?: MaskPlan,
 ): AsyncGenerator<StreamEvent> {
   yield* sseStream<StreamEvent>(
     SSE_ENDPOINT(documentId),
@@ -85,7 +96,9 @@ export async function* streamReview(
       method: 'POST',
       headers: {
         'X-Session-Id': getSessionId(),
+        'Content-Type': 'application/json',
       },
+      body: JSON.stringify(masks),
       signal,
     },
     '审查请求失败',
