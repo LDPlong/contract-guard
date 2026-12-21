@@ -55,12 +55,15 @@ function focusFinding() {
 }
 watch(() => [props.docId,route.query.review], () => {
   const id=props.docId
-  notes.docs=[id]
+  notes.docs=[]
   app.closeAssistant()
   index.value = 0
   void store.resume(id,typeof route.query.review==="string"?route.query.review:undefined)
 }, {immediate:true})
 watch(() => [store.phase,route.query.finding,route.query.clause], focusFinding)
+watch(()=>store.reviewId,id=>{
+  notes.docs=[{doc:props.docId,review:id}]
+},{flush:'sync'})
 watch(current, f => {if (f) store.select(f.clause_id)})
 function keys(e:KeyboardEvent) {
   if (app.assistantOpen || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey ||
@@ -90,8 +93,8 @@ onMounted(() => window.addEventListener('keydown',keys))
 onBeforeUnmount(() => {
   window.removeEventListener('keydown',keys)
   store.abortStream()
-  notes.docs=[]
   store.reset()
+  notes.docs=null
   app.closeAssistant()
 })
 </script>
@@ -167,14 +170,15 @@ onBeforeUnmount(() => {
                 <strong>可以这样问对方</strong>
                 <p>{{ question(current) }}</p>
               </blockquote>
-              <div class="actions wrap">
-                <button v-if="noteId" class="btn pine-fill" @click="notes.toggle(noteId)">{{ noteId in notes.flags?'已收录 · 移除':'记到沟通笺' }}</button>
-                <button class="plain" @click="ask"><MessageCircle/>继续追问</button>
-              </div>
+
             </template>
             <p v-else-if="store.phase==='done'">{{ store.score === null ? '本次结果需另行复核。' : '本次审查范围内暂未发现风险。' }}</p>
             <AgentTrace v-if="store.isStreaming" :steps="store.steps" :progress="store.progress" :elapsed-ms="store.elapsedMs" :streaming="true"/>
           </section>
+          <div v-if="current" class="actions sheetActions">
+            <button v-if="noteId" class="btn pine-fill" @click="notes.toggle(noteId)">{{ noteId in notes.flags?'已收录 · 移除':'记到沟通笺' }}</button>
+            <button class="plain" @click="ask"><MessageCircle/>继续追问</button>
+          </div>
           <div v-if="store.findings.length" class="between flip">
             <button :disabled="index===0" @click="move(index-1)"><ChevronLeft/>上一条</button>
             <select aria-label="选择批注" class="jump" :value="index" @change="move(Number(($event.target as HTMLSelectElement).value))">

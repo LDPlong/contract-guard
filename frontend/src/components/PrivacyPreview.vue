@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { maskText } from '@/lib/privacy'
 import {computed,ref} from 'vue'
 import {maskPreview,type MaskPlan} from '@/api/review'
 import type {DocumentDetail} from '@/types'
@@ -16,8 +17,7 @@ function token(span:MaskPlan['spans'][number]){
 }
 const secrets=computed(()=>[...new Set([...(data.value?.spans||[]).filter((_,i)=>selected.value.includes(i)).map(token),...extra.value])].sort((a,b)=>b.length-a.length))
 function preview(text:string) {
-  for(const v of secrets.value) if(v) text=text.split(v).join('【已遮盖】')
-  return text
+  return maskText(text,secrets.value)
 }
 async function open() {
   error.value=''

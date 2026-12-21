@@ -1408,9 +1408,14 @@ body,.fplus-shell,.page,.page.right,.spread {
  .noteSheet{padding:22px}
  .fp .noteBody .actions{gap:12px}
 }
-main > div:not(.fp) h1 {font-size:clamp(28px,3vw,42px);color:var(--pine)}
-main > div:not(.fp) h2 {color:var(--pine)}
-main > div:not(.fp) :is(p,li){font-size:15px;line-height:1.9}
-main > div:not(.fp) .card {background:#fffcf5;border-color:var(--line)}
+main > .contents > .mx-auto:not(.fp) h1 {font-size:clamp(28px,3vw,42px);color:var(--pine)}
+main > .contents > .mx-auto:not(.fp) h2 {color:var(--pine)}
+main > .contents > .mx-auto:not(.fp) :is(p,li){font-size:15px;line-height:1.9}
+main > .contents > .mx-auto:not(.fp) .card {background:#fffcf5;border-color:var(--line)}
 footer.app-chrome{background:#f7f5ed;color:var(--dim)}
 footer.app-chrome nav{font-size:14px;color:var(--pine)}
+.fp .sheetActions{flex-shrink:0;gap:14px;padding:9px 0;flex-wrap:wrap}
+.fp .sheetActions .btn{padding:8px 15px}
+.fp .reading-pages .noteBody{scrollbar-width:thin;scrollbar-color:#b5ae98 transparent}
+.fp .reading-pages .noteBody .question{margin-block:10px}
+.fp .reader .overflow-auto{scrollbar-width:thin;scrollbar-color:#b5ae98 transparent}

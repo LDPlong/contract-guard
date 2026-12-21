@@ -12,23 +12,23 @@ const error=ref('')
 const loading=ref(false)
 const preview=ref(false)
 let request=0
-watch(()=>notes.opened,async open=>{
+watch([()=>notes.opened,()=>notes.docs],async ([open])=>{
   const token=++request
   if(!open){sheet.value?.close();return}
   preview.value=false
-  sheet.value?.showModal()
+  if (!sheet.value?.open) sheet.value?.showModal()
   lines.value=[]
   error.value=''
   loading.value=true
   try {
     const data=await notes.collect()
     if(token===request) lines.value=data
-  } catch {error.value='无法读取部分历史记录，请重新打开或清理失效记录。'}
+  } catch {if(token===request) error.value='无法读取部分历史记录，请重新打开或清理失效记录。'}
   finally {if(token===request)loading.value=false}
 })
-const shown=computed(()=>lines.value.filter(l=>l.key in notes.flags))
+const shown=computed(()=>lines.value.filter(l=>l.key in notes.flags && notes.visible(l.key)))
 function alias(id:string) {
-  if(notes.docs.length===2) return notes.docs[0]===id?'原稿':'修改稿'
+  if(notes.docs?.length===2) return notes.docs[0].doc===id?'原稿':'修改稿'
   return '合同 '+(Array.from(new Set(shown.value.map(l=>l.doc))).indexOf(id)+1)
 }
 const output=computed(()=>['合同沟通笺　'+new Date().toLocaleString(), ...shown.value.map(l=>
@@ -64,7 +64,7 @@ function print(){ window.print() }
     </template>
     <div class="between wrap">
       <label><input type="checkbox" :checked="notes.remember" @change="notes.keep(!notes.remember)"> 在本机记住</label>
-      <button class="plain" v-if="notes.count" @click="removeAll">清空全部</button>
+      <button class="plain" v-if="notes.count && notes.docs===null" @click="removeAll">清空全部</button>
     </div>
     <small>{{ notes.warning || '仅保存条目标识和勾选状态。导出前请核对是否包含敏感信息。' }}</small>
     <div class="actions dlgactions">

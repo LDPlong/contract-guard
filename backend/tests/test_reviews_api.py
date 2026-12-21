@@ -223,6 +223,9 @@ async def test_masked_review_and_session_boundary(client, monkeypatch):
     resp = await client.post("/api/v1/assistant/ask", headers=other,
                              json={"question": "试算", "document_id": doc})
     assert resp.status_code == 404
+    resp = await client.post("/api/v1/assistant/ask", headers=headers,
+                             json={"question": "试算", "document_id": doc, "clause_id": None})
+    assert resp.status_code == 400
     spans = (await client.get(root+"/mask-preview", headers=headers)).json()["data"]
     protected = dict(spans, confirmed=True, extra=["云栖"])
     seen = []

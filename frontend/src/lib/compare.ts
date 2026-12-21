@@ -9,7 +9,10 @@ export interface Pair {
 }
 
 function describe(c: Clause) {
-  const raw = c.text.normalize('NFKC').replace(/^\s*第[零一二三四五六七八九十百〇\d]+条[、.．：:\s]*/, '')
+  const full = c.text.normalize('NFKC').trimStart()
+  const heading = c.clause_no?.normalize('NFKC')
+  const raw = heading && full.startsWith(heading)
+    ? full.slice(heading.length).replace(/^[、.．：:\s]+/,'') : full
   const title = raw.match(/^([\u4e00-\u9fff]{2,14})[\s:：]/)?.[1]
   const body = raw.replace(/\s/g,'')
   const tokens = new Set<string>()

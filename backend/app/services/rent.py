@@ -6,11 +6,13 @@ from decimal import Decimal
 NUMBER = r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,9})(?:\.[0-9]{1,2})?"
 RMB = rf"(?:人民币|￥|¥)?({NUMBER})元"
 MONTH = re.compile(rf"(?:每月租金|月租金?|租金每月)(?:为|是|[:：])?{RMB}")
-COUNT = r"[一二两三四五六七八九十]|[1-9][0-9]?"
+COUNT = r"十[一二三四五六七八九]?|[一二两三四五六七八九]|[1-9][0-9]?"
 WORDS = dict(zip("一二三四五六七八九十两", [*range(1,11),2]))
 
 
 def _num(value):
+    if len(value) == 2 and value.startswith("十"):
+        return 10 + WORDS[value[1]]
     return WORDS[value] if value in WORDS else int(value)
 
 
@@ -34,7 +36,7 @@ def _calculate(clauses, selected):
         text = _clean(c.text)
         # 费用表达以标点分隔，月租和押金可同条出现。
         for sentence in re.split(r"[。;！？]", text):
-            payment = re.search(rf"押({COUNT})付({COUNT})", sentence)
+            payment = re.search(rf"押({COUNT})付({COUNT})(?![零一二两三四五六七八九十百0-9.])", sentence)
             kind = next((k for k in ("违约金", "押金", "管理费") if k in sentence), None)
             if not kind and not payment:
                 continue
@@ -49,7 +51,7 @@ def _calculate(clauses, selected):
             months = re.findall(rf"(?<![零一二两三四五六七八九十\d.])({COUNT})个?月(?:的)?租金", sentence)
             percent = re.findall(r"月租金?的?(\d{1,3}(?:\.\d{1,2})?)%", sentence)
             daily = re.search(rf"每[天日]{RMB},?共计?(\d{{1,3}})[天日]", sentence)
-            if len(re.findall("违约金|押金|管理费", sentence)) > 1 and len(set(re.findall("违约金|押金|管理费", sentence))) > 1:
+            if (payment and kind != "押金") or len(set(re.findall("违约金|押金|管理费", sentence))) > 1:
                 reason = "多项费用混合，需分别核对"
             elif re.search(r"不收|不按|不应|不付|不再|不需|不承担|不超过|不高于|不低于|至多|至少|上限|最高|最低|暂定|分档|免收|无需|不支付|不收取|不另付|或者|按比例", sentence):
                 reason = "约定含上限、例外或不确定条件"

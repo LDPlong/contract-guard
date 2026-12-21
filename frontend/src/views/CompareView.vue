@@ -73,7 +73,10 @@ async function readReport(doc:DocumentDetail,i:number,token:number) {
     const recent=(await listDocumentReviews(doc.id)).find(r=>['done','partial'].includes(r.status))
     if (!recent) return
     const detail=await fetchReview(recent.review_id)
-    if (token===ticket && detail.document_id===doc.id) reports.value[i]=detail
+    if (token===ticket && detail.document_id===doc.id) {
+      reports.value[i]=detail
+      notes.docs=docs.value.map((d,j)=>({doc:d!.id,review:reports.value[j]?.id}))
+    }
   } catch { if(token===ticket) error.value='审查记录暂时不可用，仍可核对正文。' }
 }
 async function load() {
@@ -102,7 +105,7 @@ async function load() {
         throw Error('请选择两份不同文件，且合同类型相同。')
       loaded.push(d)
       docs.value=loaded.slice()
-      notes.docs=loaded.map(d=>d.id)
+      notes.docs=loaded.map((d,i)=>({doc:d.id,review:reports.value[i]?.id}))
       const side=loaded.length-1
       void readReport(d,side,token)
       if (d.contract_type==='lease') void fetchAmounts(d.id).then(items=>{
@@ -130,7 +133,7 @@ function risk(row:Pair) {
 }
 onMounted(load)
 watch(()=>route.path,load)
-onBeforeUnmount(()=>{notes.docs=[]; ticket++;worker?.terminate()})
+onBeforeUnmount(()=>{notes.docs=null; ticket++;worker?.terminate()})
 </script>
 <template>
   <div class="fp wide compare">

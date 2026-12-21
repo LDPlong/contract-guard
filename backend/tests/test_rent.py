@@ -43,3 +43,8 @@ def test_negative_or_ambiguous_penalty():
     for text in ["不收违约金两个月租金", "违约金为一个月租金或两个月租金",
                  "押金为一个月租金，违约金另行约定", "不按两个月租金收违约金"]:
         assert calculate_rent([clause(1,"月租金2000元"),clause(2,text)],"2")[0]["cents"] is None
+
+def test_payment_count_is_not_a_penalty():
+    rent = clause(1, "月租金3000元")
+    assert calculate_rent([rent,clause(2,"押一付三，违约金另行约定")],"2")[0]["cents"] is None
+    assert calculate_rent([rent,clause(2,"押一付十二")],"2")[1]["cents"] == 3600000

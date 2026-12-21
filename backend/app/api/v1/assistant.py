@@ -55,6 +55,8 @@ async def ask(payload: AskIn, x_session_id: str | None = Header(default=None, al
         if payload.clause_id and not any(c.id == payload.clause_id for c in doc.clauses):
             raise BizError(ErrorCode.PARAM_INVALID, "请选择当前文档中的条款")
 
+    if doc and not payload.masks:
+        raise BizError(ErrorCode.PARAM_INVALID, "请先重新确认本次文字遮盖范围")
     context = payload.context
     clauses = doc.clauses if doc else []
     if payload.masks:

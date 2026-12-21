@@ -20,3 +20,9 @@ def test_unconfirmed_masks_are_rejected():
     doc=[SimpleNamespace(id="x",text="测试")]
     with pytest.raises(BadRequest):
         apply_masks(doc,MaskPlan(**suggestions(doc)))
+
+def test_overlap_hides_entire_identifier():
+    item = SimpleNamespace(id="x", text="联系电话13812345678。")
+    plan = MaskPlan(**suggestions([item]), extra=["联系电话1"], confirmed=True)
+    texts, clean = apply_masks([item], plan)
+    assert texts[0] == clean(item.text) == "【已遮盖】。"

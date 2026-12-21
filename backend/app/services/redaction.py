@@ -49,9 +49,19 @@ def apply_masks(clauses, plan: MaskPlan):
         if not value.strip() or len(value) > 120 or not any(value in t for t in values.values()):
             raise BadRequest("请从原文中选择不超过 120 个字符的文字")
         secrets.add(value)
-    pattern = re.compile("|".join(map(re.escape, sorted(secrets, key=len, reverse=True)))) if secrets else None
+    alternatives = "|".join(map(re.escape, sorted(secrets, key=len, reverse=True)))
+    pattern = re.compile(f"(?=({alternatives}))") if alternatives else None
 
     def clean(text):
-        return pattern.sub("【已遮盖】", text) if pattern else text
+        if not pattern:
+            return text
+        pieces = []
+        end = 0
+        for match in pattern.finditer(text):
+            start, stop = match.span(1)
+            if start >= end:
+                pieces.extend((text[end:start], "【已遮盖】"))
+            end = max(end, stop)
+        return "".join(pieces) + text[end:]
 
     return [clean(c.text) for c in clauses], clean

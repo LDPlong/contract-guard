@@ -21,3 +21,12 @@ export function forgetDocument(flags:NoteFlags,session:string,doc:string) {
     } catch {return false}
   }))
 }
+
+// null is the explicit global notebook. An empty list is a loading/empty context.
+export type Scope = {doc:string;review?:string|null}[] | null
+export function inScope(key:string, session:string, scope:Scope) {
+  try {
+    const [owner,doc,review]=JSON.parse(key)
+    return owner===session && (scope===null || scope.some(s=>s.doc===doc && s.review===review))
+  } catch { return false }
+}
