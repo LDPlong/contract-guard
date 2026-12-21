@@ -5,6 +5,11 @@ import { reportError } from '@/lib/errorBus'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
+    {
+      path: '/compare/:docId?/:otherId?',
+      name: 'compare',
+      component: () => import('@/views/CompareView.vue'),
+    },
     { path: '/', name: 'home', component: HomeView },
     {
       path: '/guide',
