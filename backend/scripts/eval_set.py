@@ -280,6 +280,7 @@ def to_markdown(results: list[SampleResult], stat: dict, labels: dict) -> str:
 
 async def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--cache", type=Path, default=CACHE, help="结果缓存路径，便于隔离不同版本")
     parser.add_argument("--only", default="", help="只跑指定合同类型：lease / labor / prepaid")
     parser.add_argument("--reuse", action="store_true", help="复用上次结果，不重新调用模型")
     parser.add_argument("--markdown", default="", help="把结果写成 markdown 文件的路径")
@@ -289,8 +290,8 @@ async def main() -> None:
     specs = [s for s in labels["samples"] if not args.only or s["contract_type"] == args.only]
 
     results: list[SampleResult] = []
-    if args.reuse and CACHE.is_file():
-        cached = {r["file"]: r for r in json.loads(CACHE.read_text("utf-8"))}
+    if args.reuse and args.cache.is_file():
+        cached = {r["file"]: r for r in json.loads(args.cache.read_text("utf-8"))}
         results = [SampleResult.from_dict(cached[s["file"]]) for s in specs if s["file"] in cached]
         print(f"复用缓存 {len(results)} 份")
     if len(results) < len(specs):
@@ -306,8 +307,8 @@ async def main() -> None:
                 flush=True,
             )
             results.append(r)
-        CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(
+        args.cache.parent.mkdir(parents=True, exist_ok=True)
+        args.cache.write_text(
             json.dumps([r.as_dict() for r in results], ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
@@ -323,6 +324,8 @@ async def main() -> None:
     print(f"示范文本误报   {stat['false_positive']} 条 / {stat['fair_clauses']} 条款")
     print(f"平均耗时       {stat['avg_elapsed']:.1f}s")
 
+    for k in ("classified", "located", "strict"):
+        print(k, stat[k])
     missed_total = [f"{r.title}: {','.join(r.missed)}" for r in results if r.missed]
     if missed_total:
         print("-" * 78)

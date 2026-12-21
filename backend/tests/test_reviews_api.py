@@ -210,3 +210,30 @@ def test_db_clause_id_maps_internal_key():
     assert _db_clause_id("c99", mapping) is None
     assert _db_clause_id(None, mapping) is None
     assert _db_clause_id("", mapping) is None
+
+@pytest.mark.asyncio
+async def test_masked_review_and_session_boundary(client, monkeypatch):
+    from app.services.samples import sample_pdf
+    doc = await upload(client, sample_pdf("lease"))
+    headers = {"X-Session-Id": SESSION}
+    root = f"/api/v1/documents/{doc}"
+    other = {"X-Session-Id": "different"}
+    for suffix in ("/mask-preview", "/amounts"):
+        assert (await client.get(root+suffix, headers=other)).status_code == 404
+    resp = await client.post("/api/v1/assistant/ask", headers=other,
+                             json={"question": "试算", "document_id": doc})
+    assert resp.status_code == 404
+    spans = (await client.get(root+"/mask-preview", headers=headers)).json()["data"]
+    protected = dict(spans, confirmed=True, extra=["云栖"])
+    seen = []
+
+    async def transport(messages, json_mode, max_tokens):
+        seen.extend(m["content"] for m in messages)
+        return json.dumps(PAYLOAD), {}, "fake"
+
+    monkeypatch.setattr(review_service, "llm_client_factory", lambda: LLMClient(transport=transport))
+    response = await client.post(root+"/review", headers=headers, json=protected)
+    assert response.status_code == 200 and seen
+    assert all("云栖" not in s for s in seen)
+    assert "云栖" in (await client.get(root, headers=headers)).text
+    assert (await client.post(root+"/review", headers=headers, json=dict(protected,version="old"))).status_code == 400
