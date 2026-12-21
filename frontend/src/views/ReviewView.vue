@@ -15,6 +15,7 @@ import { type MaskPlan, fetchAmounts, type Amount } from '@/api/review'
 
 import { question, useNotes } from '@/stores/notes'
 const notes=useNotes()
+const store = useReviewStore()
 const amounts = ref<Amount[]>([])
 const amountError = ref(false)
 watch(() => store.document, async d => {
@@ -27,7 +28,6 @@ watch(() => store.document, async d => {
   } catch { if(d===store.document) amountError.value=true }
 })
 const props = defineProps<{ docId: string }>()
-const store = useReviewStore()
 const app = useAppStore()
 const route = useRoute()
 const router = useRouter()
@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="store.document" class="folio">
       <PrivacyPreview :key="docId" ref="preview" :doc="store.document" @approve="approve"/>
-      <div class="spread">
+      <div class="spread reading-pages">
         <div class="page left">
           <div class="running between"><span>合同原文</span><i>Original</i></div>
           <h1 class="paper-title">{{ store.document.filename.replace(/\.[^.]+$/, '') }}</h1>
@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
             <button class="plain" @click="ask">向助手询问试算依据</button>
           </details>
           <small v-if="amountError">暂时无法获取试算依据，请核对原文。</small>
-          <section class="noteBody" aria-live="polite">
+          <section class="noteBody" :key="current?.id" aria-live="polite">
             <template v-if="store.phase==='ready'">
               <h2>先核对这份合同</h2>
               <p>{{ store.document.pages.length }} 页 · {{ store.document.clauses.length }} 段 · {{ types[store.document.contract_type] }}</p>
@@ -147,9 +147,13 @@ onBeforeUnmount(() => {
                 <b v-if="current.needs_review">需复核</b>
               </div>
               <h2>{{ current.title }}</h2>
+              <small v-if="source && source.text.length>400">此段较长，模型可能只查看了节选，请核对全文。</small>
               <p v-if="current.impact">{{ current.impact }}</p>
               <Amounts v-if="source" :items="amounts" :clause-ids="[source.id]" @locate="store.select"/>
-              <p>{{ current.reason }}</p>
+              <details v-if="current.reason.length>85" class="proof">
+                <summary>{{ current.reason.slice(0,60) }}… 展开</summary><p>{{ current.reason }}</p>
+              </details>
+              <p v-else>{{ current.reason }}</p>
               <details class="proof">
                 <summary>核对依据 · {{ current.legal_basis.length }} 条引用</summary>
                 <p v-if="source">相关段落（请复核定位） · {{ source.text }}</p>
@@ -182,7 +186,8 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div v-if="store.phase==='done' || (store.phase==='error' && store.document)" class="between bar wrap">
-      <small>发现 {{ store.findings.length }} 项 · 待复核 {{ store.pendingReview }} 项　{{ store.stance }}</small>
+      <small>{{ store.phase==='error'?'审查中断 · 已返回':'发现' }} {{ store.findings.length }} 项 · 待复核 {{ store.pendingReview }} 项　{{ store.stance }}</small>
+      <button class="plain" @click="notes.opened=true">查看沟通笺</button>
       <button class="plain" @click="start">重新审查</button>
     </div>
     <p v-else-if="store.phase==='loading'" role="status">正在读取合同…</p>

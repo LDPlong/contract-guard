@@ -29,7 +29,7 @@ const open = computed({
 })
 
 // 审查页把入口内联进右栏了，右下角浮球会压住结论卡，那一页不显示
-const showFloatButton = computed(() => route.name !== 'review')
+const showFloatButton = computed(() => !['review','compare','home'].includes(String(route.name)))
 const input = ref('')
 const sending = ref(false)
 const stage = ref('')

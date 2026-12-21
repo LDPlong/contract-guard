@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 import re
 import uuid
 from contextlib import asynccontextmanager
@@ -28,6 +29,9 @@ from app.services.document_service import repair_stale_parsing
 
 settings = get_settings()
 log = get_logger(__name__)
+
+# Windows may register .mjs as text/plain. PDF.js requires a JavaScript MIME type.
+mimetypes.add_type("text/javascript", ".mjs")
 
 API_PREFIX = "/api/v1"
 
@@ -52,7 +56,7 @@ async def lifespan(app: FastAPI):
         settings.llm_configured,
     )
     if settings.demo_mode:
-        log.warning("DEMO_MODE=true：所有审查结果来自本地兜底数据，不代表真实模型输出")
+        log.warning("DEMO_MODE=true，仍需检查实际模型连接")
 
     yield
 

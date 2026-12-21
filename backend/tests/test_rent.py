@@ -29,3 +29,17 @@ def test_rent_examples(rent,text,expected):
     rows=calculate_rent([clause(1,rent),clause(2,text)],"2")
     assert rows[0]["cents"] == expected
     assert rows[0]["sources"] and (rows[0]["formula"] if expected else rows[0]["reason"])
+
+def test_deposit_reference_and_conflict():
+    rows = [clause(1,"月租金3200元，押金一个月租金。"), clause(2,"提前退租扣留全部押金，押金不予退还。")]
+    outcome = calculate_rent(rows, "2")[0]
+    assert outcome["cents"] == 320000
+    assert {s["id"] for s in outcome["sources"]} == {"1","2"}
+    rows.append(clause(3,"押金为5000元。"))
+    assert calculate_rent(rows, "2")[0]["cents"] is None
+
+
+def test_negative_or_ambiguous_penalty():
+    for text in ["不收违约金两个月租金", "违约金为一个月租金或两个月租金",
+                 "押金为一个月租金，违约金另行约定", "不按两个月租金收违约金"]:
+        assert calculate_rent([clause(1,"月租金2000元"),clause(2,text)],"2")[0]["cents"] is None

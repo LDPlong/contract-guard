@@ -266,3 +266,15 @@ async def test_missing_item_detected_without_llm():
 
     assert done["findings"][0]["category"] == "必备条款"
     assert done["safety_score"] < 100
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("data", [{}, {"hit": True, "risk_level": "none"},
+                                  {"hit": True, "risk_level": "high", "confidence": "invalid"}])
+async def test_incomplete_model_payload_needs_review(data):
+    retriever = FakeRetriever([RetrievedChunk("id", "原文", 1, "第一条", "出处")])
+    board = Checklist(contract_type="lease", version="test", items=[make_item()])
+    events = [event async for event in run_review(
+        clauses=CLAUSE_OK, full_text=CLAUSE_OK[0].text, contract_type="lease",
+        checklist=board, retriever=retriever, client=fake_client(data))]
+    assert events[-1]["data"]["needs_review"] == 1
+    assert events[-1]["data"]["safety_score"] is None

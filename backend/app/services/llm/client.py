@@ -238,7 +238,7 @@ class LLMClient:
                 ),
             }
         )
-        retried = await self.chat(messages, json_mode=True, max_tokens=max_tokens)
+        retried = await self.chat(messages, json_mode=True, max_tokens=max(max_tokens, min(3200, max_tokens * 2)))
         return LLMResult(
             content=retried.content,
             parsed=retried.parsed,

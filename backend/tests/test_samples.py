@@ -13,3 +13,9 @@ def test_sample_roundtrip(tmp_path, key, count):
     assert len(clauses) == count
     if key == "revised":
         assert "180" in clauses[-1].text
+
+def test_javascript_worker_type():
+    import mimetypes
+    import app.main
+    assert app.main.app
+    assert mimetypes.guess_type("pdf.worker.mjs")[0] in {"text/javascript", "application/javascript"}

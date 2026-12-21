@@ -1357,3 +1357,60 @@ body,.fplus-shell,.page,.page.right,.spread {
  .fp .flip{position:sticky;bottom:0;background:#fcf9ee;z-index:1}
  .fp .trail{font-size:16px}
 }
+.fp .annotation .tiny b,.noteLabel span{display:inline-flex;align-items:center;gap:.35em}
+.fp .annotation .tiny{white-space:nowrap}
+.fp .page .paper-title{letter-spacing:.035em}
+.fp .tools .plain{white-space:nowrap}
+.fp .page .reader :is(button,select){min-height:32px}
+.fp .tools .actions{gap:12px}
+.fp .jump {color:var(--pine);font-size:14px}
+.fp .page .noteBody h2{overflow-wrap:anywhere}
+.fp .page .between{flex-wrap:wrap}
+.fp .page .flip{flex-wrap:nowrap;gap:6px}
+@media(max-width:740px){
+ .head .logo{font-size:20px}
+ .fp .page{padding:18px}
+ .fp .flip button{font-size:14px}
+ .fp .my{gap:4px}
+ .fp .jump{width:38%}
+ .fp .head{gap:4px}
+}
+.fp .noteBody .btn.pine-fill{background:var(--pine);color:white;border-color:var(--pine)}
+.reader [role=button] p:only-child{color:var(--ink);font-size:17px}
+.reader [role=button]:focus-visible{outline:2px solid var(--gold)}
+.fp .proof summary{line-height:1.8}
+.fp .page .flip{min-height:50px}
+.fp .reading-pages .noteBody{padding-top:14px}
+.fp .reading-pages .noteBody h2{font-size:clamp(23px,1.8vw,32px)}
+.fp .reading-pages .noteBody .question{margin:15px 0}
+.fp .page .moneyLines .impact b{color:var(--hot);font-size:27px;font-weight:400}
+.fp .page .moneyLines{margin:8px 0}
+.fp .page .moneyLines .plain{min-height:32px}
+.fp .page .moneyLines small{font-size:13px}
+.fp .page .proof a{display:inline;color:var(--pine)}
+.fp .reader .flex{flex-wrap:wrap}
+.fp .reader > .overflow-auto{overflow-wrap:anywhere}
+.fp .reader .bg-ink{background:var(--pine)}
+@media(min-width:1024px){
+ .reading-pages .page{height:clamp(570px,calc(100dvh - 215px),910px);min-height:0;padding-block:26px 14px}
+ .reading-pages .reader{height:auto;min-height:0;flex:1}
+ .reading-pages .noteBody{min-height:0;overflow:auto;padding-right:6px}
+ .reading-pages .page>.proof[open]{max-height:30%;flex-shrink:0;overflow:auto}
+ .fp .reading-pages .page .running{min-height:30px;padding-bottom:8px}
+ .reading-pages .paper-title{font-size:24px;padding:13px 0}
+ .fp .reading-pages .page .flip{padding-top:5px}
+}
+@media(max-width:740px){
+ .fp .reader>div:first-child{padding:6px 0}
+ .fp .reader>div:first-child>div{flex-wrap:wrap;gap:4px}
+ .fp .page .flip button{min-width:4.3em;min-height:44px}
+ .fp .tools .actions .plain{font-size:14px}
+ .noteSheet{padding:22px}
+ .fp .noteBody .actions{gap:12px}
+}
+main > div:not(.fp) h1 {font-size:clamp(28px,3vw,42px);color:var(--pine)}
+main > div:not(.fp) h2 {color:var(--pine)}
+main > div:not(.fp) :is(p,li){font-size:15px;line-height:1.9}
+main > div:not(.fp) .card {background:#fffcf5;border-color:var(--line)}
+footer.app-chrome{background:#f7f5ed;color:var(--dim)}
+footer.app-chrome nav{font-size:14px;color:var(--pine)}

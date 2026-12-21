@@ -83,7 +83,7 @@ def to_review_out(review: Review) -> ReviewOut:
     findings = sorted(
         review.findings, key=lambda f: order.get(f.risk_level, 0), reverse=True
     )
-    current = review.prompt_version == PROMPT_VERSION
+    current = review.prompt_version in {"judge-1.3", PROMPT_VERSION}
     items = [to_finding_out(f) for f in findings]
     if not current:
         for item in items:

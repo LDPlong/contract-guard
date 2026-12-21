@@ -49,7 +49,9 @@ def _calculate(clauses, selected):
             months = re.findall(rf"(?<![零一二两三四五六七八九十\d.])({COUNT})个?月(?:的)?租金", sentence)
             percent = re.findall(r"月租金?的?(\d{1,3}(?:\.\d{1,2})?)%", sentence)
             daily = re.search(rf"每[天日]{RMB},?共计?(\d{{1,3}})[天日]", sentence)
-            if re.search(r"不超过|不高于|不低于|至多|至少|上限|最高|最低|暂定|分档|免收|无需|不支付|不收取|不另付|或者|按比例", sentence):
+            if len(re.findall("违约金|押金|管理费", sentence)) > 1 and len(set(re.findall("违约金|押金|管理费", sentence))) > 1:
+                reason = "多项费用混合，需分别核对"
+            elif re.search(r"不收|不按|不应|不付|不再|不需|不承担|不超过|不高于|不低于|至多|至少|上限|最高|最低|暂定|分档|免收|无需|不支付|不收取|不另付|或者|按比例", sentence):
                 reason = "约定含上限、例外或不确定条件"
             elif months or payment or percent:
                 if not base:
@@ -95,4 +97,18 @@ def _calculate(clauses, selected):
 
 
 def calculate_rent(clauses, clause_id=None):
-    return list(_calculate(clauses, clause_id))
+    rows = list(_calculate(clauses, None))
+    keys = {c.id: _clean(c.text) for c in clauses}
+    known = [r for r in rows if r["label"] == "押金" and r["cents"] is not None]
+    if known:
+        if len({r["cents"] for r in known}) > 1:
+            for row in known:
+                row.update(cents=None, formula="", reason="押金约定不一致，请核对")
+        else:
+            for row in rows:
+                if (row["label"] == "押金" and row["cents"] is None
+                        and re.search("扣留全部押金|押金全额不退|扣除全部押金", keys[row["clause_id"]])
+                        and row["reason"] == "缺少明确的金额或计费条件"):
+                    row.update(cents=known[0]["cents"], formula="可能扣留全部已约定押金", reason="")
+                    row["sources"].extend(known[0]["sources"])
+    return [r for r in rows if clause_id is None or r["clause_id"] == clause_id]

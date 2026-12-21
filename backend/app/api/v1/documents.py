@@ -99,7 +99,7 @@ async def list_documents(
                 # 无审查记录时用文档真实状态：可能是 parsing/failed，不能谎报 parsed
                 "status": review.status if review else d.status,
                 "contract_type": d.contract_type or "unknown",
-                "safety_score": review.safety_score if review and review.status == "done" and review.prompt_version == PROMPT_VERSION else None,
+                "safety_score": review.safety_score if review and review.status == "done" and review.prompt_version in {"judge-1.3", PROMPT_VERSION} else None,
                 # 库里存的是 UTC（SQLite now() 即 UTC）；裸 isoformat 没有时区后缀，
                 # 前端会按本地时区解析，出现"刚提交却显示 8 小时前"
                 "created_at": d.created_at.replace(tzinfo=timezone.utc).isoformat(),

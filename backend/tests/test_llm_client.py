@@ -122,3 +122,14 @@ async def test_concurrency_gate_serializes_calls():
         *[client.chat_json("s", "u") for _ in range(6)]
     )
     assert all(r.ok for r in results)
+
+@pytest.mark.asyncio
+async def test_expand_budget_for_truncated_reply():
+    limits = []
+
+    async def transport(messages, json_mode, max_tokens):
+        limits.append(max_tokens)
+        return ('{"hit":false}' if len(limits)>1 else '', {}, 'test')
+
+    assert (await LLMClient(transport=transport).chat_json("sys", "q", max_tokens=800)).ok
+    assert limits == [800,1600]

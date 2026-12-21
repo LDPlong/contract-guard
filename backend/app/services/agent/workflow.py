@@ -177,6 +177,11 @@ def _pick_primary(candidates: list[Candidate], payload: dict) -> Candidate | Non
     """
     if not candidates:
         return None
+    seq = payload.get("clause_seq")
+    if type(seq) is int:
+        matched = next((c for c in candidates if c.clause.seq == seq), None)
+        if matched:
+            return matched
     text = f"{payload.get('title', '')}{payload.get('reason', '')}"
 
     for match in _ARTICLE_IN_TEXT.finditer(text):
@@ -206,9 +211,12 @@ def _to_finding(
     primary: Candidate | None,
     evidence: dict[str, RetrievedChunk],
 ) -> FindingDraft:
-    level = str(payload.get("risk_level", RiskLevel.NONE)).lower()
-    if level not in VALID_LEVELS:
-        level = RiskLevel.NONE
+    level = str(payload.get("risk_level", "")).lower()
+    if (level not in VALID_LEVELS or payload.get("hit") is not (level != RiskLevel.NONE)
+            or not isinstance(payload.get("legal_basis", []), list)):
+        return _fallback_finding(item, "模型返回的判定不完整，请核对原文。")
+    if not isinstance(payload.get("confidence", 0), (int, float)):
+        return _fallback_finding(item, "模型未提供可用的置信度，请核对原文。")
 
     basis: list[dict] = []
     for entry in payload.get("legal_basis") or []:
@@ -328,7 +336,7 @@ async def _judge_item(
 
     try:
         result = await asyncio.wait_for(
-            client.chat_json(SYSTEM, user_prompt, max_tokens=800),
+            client.chat_json(SYSTEM, user_prompt, max_tokens=1600),
             timeout=JUDGE_TIMEOUT_SEC,
         )
     except Exception as exc:  # noqa: BLE001  超时与网络错误都走兜底

@@ -107,7 +107,7 @@ async def list_reviews(
             {
                 "review_id": r.id,
                 "status": r.status,
-                "safety_score": r.safety_score if r.prompt_version == PROMPT_VERSION and r.status == "done" else None,
+                "safety_score": r.safety_score if r.prompt_version in {"judge-1.3", PROMPT_VERSION} and r.status == "done" else None,
                 "started_at": (
                 r.started_at.replace(tzinfo=timezone.utc).isoformat() if r.started_at else None
             ),

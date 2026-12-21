@@ -24,6 +24,12 @@ const VIEW_MAX_WIDTH = 720
 const MIN_ZOOM = 0.7
 const MAX_ZOOM = 2
 
+function centerInside(el?:HTMLElement|null) {
+  const panel=scroller.value?.querySelector<HTMLElement>('.overflow-auto')
+  if (!panel || !el) return
+  const top=el.getBoundingClientRect().top-panel.getBoundingClientRect().top
+  panel.scrollTop+=top-Math.max(0,(panel.clientHeight-el.offsetHeight)/2)
+}
 const scroller = ref<HTMLDivElement | null>(null)
 const canvasHost = ref<HTMLDivElement | null>(null)
 const metas = ref<PageMeta[]>([])
@@ -96,6 +102,7 @@ async function paintPages() {
   for (const canvas of canvases) {
     const pageNo = Number(canvas.dataset.page)
     const page = await pdfDoc.getPage(pageNo)
+    if (!canvas.isConnected || !pdfDoc || pageNo !== pageNumber.value) return
     const viewport = page.getViewport({ scale: baseScale * zoom.value })
     const dpr = window.devicePixelRatio || 1
 
@@ -183,7 +190,7 @@ let autoScrolled = false
 async function scrollToFirstHit() {
   if (autoScrolled) return
   if (mode.value !== 'pdf' || pdfState.value !== 'ready') return
-  const ids = Object.keys(props.highlights)
+  const ids = props.activeClauseId ? [props.activeClauseId] : Object.keys(props.highlights)
   if (!ids.length) return
   await nextTick()
 
@@ -196,7 +203,7 @@ async function scrollToFirstHit() {
       : null
     const target = box ?? canvas?.parentElement
     if (!target) continue
-    target.scrollIntoView({ block: 'center', inline: 'nearest' })
+    centerInside(target)
     autoScrolled = true
     return
   }
@@ -307,8 +314,9 @@ watch(
     pageNumber.value = clauses.value.find(c => c.id === id)?.page_no || 1
     await nextTick()
     const el = scroller.value?.querySelector<HTMLElement>(`[data-clause-id="${id}"]`)
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    centerInside(el)
   },
+  {immediate:true},
 )
 </script>
 
@@ -399,7 +407,7 @@ watch(
             {{ clause.clause_no }} · 第 {{ clause.page_no }} 页 {{ highlights[clause.id] ? " · 有批注" : "" }}
           </p>
           <p class="whitespace-pre-wrap text-[15px] leading-[1.9] text-ink-soft">
-            {{ reflow(clause.text) }}
+            {{ reflow(clause.text).replace(/^第[一二三四五六七八九十百零0-9]+条\s*/, '') }}
           </p>
         </div>
 

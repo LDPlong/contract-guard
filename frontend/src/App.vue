@@ -88,6 +88,7 @@ onMounted(() => {
         <p>本工具仅提供风险提示与修改方向，不构成法律意见，不替代执业律师。</p>
         <nav class="flex flex-wrap justify-center items-center gap-4">
           <HistoryMenu/>
+          <button @click="app.openAssistant()">合同答疑</button>
           <RouterLink to="/laws">法规库</RouterLink>
           <RouterLink to="/guide" class="transition-colors hover:text-ink">使用说明</RouterLink>
           <RouterLink to="/terms" class="transition-colors hover:text-ink">使用条款</RouterLink>
