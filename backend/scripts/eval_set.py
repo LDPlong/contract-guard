@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +42,7 @@ class SampleResult:
     clause_count: int
     safety_score: int | None
     elapsed: float
+    detected_type: str | None = None
     found: dict[str, str] = field(default_factory=dict)  # item_id -> risk_level
     missed: list[str] = field(default_factory=list)
     optional_hit: list[str] = field(default_factory=list)
@@ -50,6 +52,7 @@ class SampleResult:
     def as_dict(self) -> dict:
         return {
             "file": self.file,
+            "detected_type": self.detected_type,
             "group": self.group,
             "contract_type": self.contract_type,
             "title": self.title,
@@ -87,6 +90,7 @@ async def run_one(spec: dict) -> SampleResult:
 
     findings = done.get("findings", [])
     result = SampleResult(
+        detected_type=detection.contract_type,
         file=spec["file"],
         group=spec["group"],
         contract_type=spec["contract_type"],
@@ -155,6 +159,19 @@ def summarize(results: list[SampleResult], labels: dict) -> dict:
                     hit += 1
         return hit, total
 
+    # 旧标注允许多个条号。缺失项单列，不把无页码的推断计为定位正确。
+    located = strict = annotated = 0
+    for r in problem:
+        for exp in by_file[r.file].get("expected", []):
+            numbers = re.findall(r"第[一二三四五六七八九十百零〇0-9]+条", exp.get("clause", ""))
+            if not numbers:
+                continue
+            annotated += 1
+            hits = [f for f in r.raw_findings if f.get("item_id") == exp["item_id"]
+                    and f.get("risk_level") in HIT_LEVELS and f.get("clause_no") in numbers]
+            located += int(bool(hits))
+            strict += int(any(f["risk_level"] == exp["risk_level"] for f in hits))
+
     all_hit, all_total = recall(None)
     high_hit, high_total = recall("high")
     med_hit, med_total = recall("medium")
@@ -162,6 +179,10 @@ def summarize(results: list[SampleResult], labels: dict) -> dict:
     fair_clauses = sum(r.clause_count for r in fair)
 
     return {
+        "located": (located, annotated),
+        "strict": (strict, annotated),
+        "classified": (sum(r.detected_type == r.contract_type for r in results),
+                       sum(r.detected_type is not None for r in results)),
         "problem_samples": len(problem),
         "fair_samples": len(fair),
         "recall_all": (all_hit, all_total),
@@ -186,6 +207,9 @@ def to_markdown(results: list[SampleResult], stat: dict, labels: dict) -> str:
     lines.append("")
     lines.append("| 指标 | 结果 |")
     lines.append("|---|---|")
+    for key, title in [("classified", "分类"), ("located", "检查项与条号"), ("strict", "检查项、条号与等级")]:
+        hit, count = stat[key]
+        lines.append(f"| {title} | {hit}/{count} |" if count else f"| {title} | 未标注 |")
     ah, at = stat["recall_all"]
     hh, ht = stat["recall_high"]
     mh, mt = stat["recall_medium"]
