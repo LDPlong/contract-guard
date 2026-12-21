@@ -247,3 +247,11 @@ def sample(key: str):
     if key not in SAMPLES:
         raise BadRequest("未知示例")
     return Response(sample_pdf(key), media_type="application/pdf")
+
+@router.get("/{document_id}/amounts", summary="按条款列出租赁费用及试算依据")
+async def amounts(document_id: str, x_session_id: str | None = Header(default=None, alias=SESSION_HEADER),
+                  session: AsyncSession = Depends(get_session)):
+    from app.services.rent import calculate_rent
+
+    doc = await document_service.get_document(session, document_id, _require_session(x_session_id))
+    return ok(calculate_rent(doc.clauses) if doc.contract_type == "lease" else [])

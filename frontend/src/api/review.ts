@@ -91,3 +91,16 @@ export async function* streamReview(
     '审查请求失败',
   )
 }
+
+export interface Amount {
+  clause_id: string
+  label: string
+  cents: number | null
+  unit: string
+  formula: string
+  reason: string
+  sources: {id:string;no:string|null}[]
+}
+export function fetchAmounts(id:string) {
+  return request<Amount[]>({url:'/documents/'+id+'/amounts',method:'GET'})
+}

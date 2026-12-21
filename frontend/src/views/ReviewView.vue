@@ -9,6 +9,20 @@ import ReportSheet from '@/components/ReportSheet.vue'
 import { useReviewStore } from '@/stores/review'
 import { useAppStore } from '@/stores/app'
 
+import Amounts from '@/components/Amounts.vue'
+import { fetchAmounts, type Amount } from '@/api/review'
+
+const amounts = ref<Amount[]>([])
+const amountError = ref(false)
+watch(() => store.document, async d => {
+  amounts.value=[]
+  amountError.value=false
+  if (d?.contract_type!=='lease') return
+  try {
+    const data=await fetchAmounts(d.id)
+    if (d===store.document) amounts.value=data
+  } catch { if(d===store.document) amountError.value=true }
+})
 const props = defineProps<{ docId: string }>()
 const store = useReviewStore()
 const app = useAppStore()
@@ -87,6 +101,11 @@ onBeforeUnmount(() => {
         <div class="page right">
           <i class="ribbon">{{ String(index+1).padStart(2,'0') }}</i>
           <div class="running between"><span>审阅手记</span><i>Notes</i></div>
+          <details v-if="amounts.length" class="proof">
+            <summary>核对租赁费用 · {{ amounts.length }} 项</summary>
+            <Amounts :items="amounts" @locate="store.select"/>
+          </details>
+          <small v-if="amountError">暂时无法获取试算依据，请核对原文。</small>
           <section class="noteBody" aria-live="polite">
             <template v-if="store.phase==='ready'">
               <h2>先核对这份合同</h2>
@@ -107,6 +126,7 @@ onBeforeUnmount(() => {
               </div>
               <h2>{{ current.title }}</h2>
               <p v-if="current.impact">{{ current.impact }}</p>
+              <Amounts v-if="source" :items="amounts" :clause-ids="[source.id]" @locate="store.select"/>
               <p>{{ current.reason }}</p>
               <details class="proof">
                 <summary>核对依据 · {{ current.legal_basis.length }} 条引用</summary>

@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowLeftRight, Upload } from 'lucide-vue-next'
-import { fetchDocument, fetchReview, listDocumentReviews, listDocuments } from '@/api/review'
+import Amounts from '@/components/Amounts.vue'
+import { fetchAmounts, type Amount, fetchDocument, fetchReview, listDocumentReviews, listDocuments } from '@/api/review'
 import { prepareFile, sampleFile } from '@/lib/samples'
 import { confirmPair, changedRange, type Pair } from '@/lib/compare'
 import type { DocumentDetail, DocumentListItem, ReviewDetail } from '@/types'
@@ -13,6 +14,7 @@ const sides = [0,1] as const
 const names = ['原稿','修改稿']
 const history = ref<DocumentListItem[]>([])
 const docs = shallowRef<(DocumentDetail|undefined)[]>([])
+const amounts = ref<Amount[][]>([[],[]])
 const reports = ref<(ReviewDetail|null)[]>([null,null])
 const error = ref('')
 const status = ref('')
@@ -80,6 +82,7 @@ async function load() {
   undo.value=[]
   picker.value?.close()
   reports.value=[null,null]
+  amounts.value=[[],[]]
   status.value='正在读取…'
   error.value=''
   showAll.value=false
@@ -96,7 +99,11 @@ async function load() {
         throw Error('请选择两份不同文件，且合同类型相同。')
       loaded.push(d)
       docs.value=loaded.slice()
-      void readReport(d,loaded.length-1,token)
+      const side=loaded.length-1
+      void readReport(d,side,token)
+      if (d.contract_type==='lease') void fetchAmounts(d.id).then(items=>{
+        if(token===ticket) amounts.value[side]=items
+      }).catch(()=>{ if(token===ticket) error.value='金额暂时不可用，请核对原文。' })
     }
     if (loaded.length===2) {
       status.value='正在核对条款…'
@@ -166,6 +173,7 @@ onBeforeUnmount(()=>{ticket++;worker?.terminate()})
               <template v-else>{{ part }}</template>
             </template>
           </RouterLink>
+          <Amounts :items="amounts[i]" :clause-ids="idsFor(row,i)" @locate="id=>router.push({path:'/review/'+docs[i]?.id,query:{clause:id}})"/>
           <small v-if="i">{{ risk(row) }}</small>
         </section>
       </div>
