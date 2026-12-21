@@ -239,3 +239,11 @@ async def delete_document(
     session_id = _require_session(x_session_id)
     deleted = await document_service.delete_document(session, document_id, session_id)
     return ok(DeleteOut(deleted=deleted).model_dump())
+
+@router.get("/samples/{key}", summary="下载合成示例 PDF")
+def sample(key: str):
+    from app.services.samples import SAMPLES, sample_pdf
+
+    if key not in SAMPLES:
+        raise BadRequest("未知示例")
+    return Response(sample_pdf(key), media_type="application/pdf")

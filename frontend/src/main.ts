@@ -4,6 +4,7 @@ import router from '@/router'
 import App from '@/App.vue'
 import { reportError } from '@/lib/errorBus'
 import '@/styles/main.css'
+import './styles/folio.css'
 
 const app = createApp(App)
 app.use(createPinia())

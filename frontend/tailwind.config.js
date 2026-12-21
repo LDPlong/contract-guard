@@ -6,7 +6,7 @@ export default {
       colors: {
         // 纸感底色：暖白，不用纯白，长时间阅读更舒服
         paper: {
-          DEFAULT: '#FBFAF7',
+          DEFAULT: '#F8F7F1',
           deep: '#F4F2EB',
           sunk: '#EFEDE5',
         },
@@ -23,15 +23,15 @@ export default {
           DEFAULT: '#E5E2DA',
           strong: '#D2CEC3',
         },
-        // 藏青：法徽/印章的沉稳蓝，替代亮蓝
+        // 墨绿：法徽/印章的沉稳蓝，替代亮蓝
         accent: {
-          DEFAULT: '#1B3A6B',
-          deep: '#12294D',
-          soft: '#5A7099',
-          wash: '#EEF1F6',
+          DEFAULT: '#14483C',
+          deep: '#0f342b',
+          soft: '#507466',
+          wash: '#edf2eb',
         },
         risk: {
-          high: '#B3261E',
+          high: '#A1462D',
           medium: '#8F5A00',
           low: '#2F6B4F',
         },
