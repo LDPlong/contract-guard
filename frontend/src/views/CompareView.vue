@@ -148,7 +148,6 @@ onBeforeUnmount(()=>{notes.docs=null; ticket++;worker?.terminate()})
     <div class="folio">
       <div class="spread">
         <section v-for="i in sides" :key="i" class="page" :class="i?'right':'left'">
-          <i v-if="i" class="ribbon">Ⅱ</i>
           <div class="running between">{{ names[i] }}<i>{{ i?'Revised':'Original' }}</i></div>
           <h2 class="paper-title">{{ docs[i]?.filename || '选择'+names[i] }}</h2>
           <select class="input-paper" :aria-label="names[i]+'历史'" :value="docs[i]?.id || ''" :disabled="!!status || (i===1&&!docs[0])" @change="choose(i,($event.target as HTMLSelectElement).value)">
@@ -208,7 +207,13 @@ onBeforeUnmount(()=>{notes.docs=null; ticket++;worker?.terminate()})
   </div>
 </template>
 <style scoped>
-.compare .page{min-height:0;padding-block:24px;overflow-wrap:anywhere}
+.compare .page{overflow-wrap:anywhere}
+.running{color:var(--pine);font-size:16px;font-weight:600}
+.paper-title{text-align:left;color:var(--ink);margin-bottom:auto}
+.input-paper{border-radius:6px;min-width:0;max-width:100%}
+.input-paper:disabled{background:#f6f5f0;color:var(--dim)}
+.page label:has(input:disabled){cursor:not-allowed;color:var(--dim)}
+.page label:focus-within{outline:2px solid var(--gold);outline-offset:3px}
 .compare .page .between.wrap{padding-top:12px}
 .switches{background:#eeeadd;padding:12px 5%;color:var(--pine)}
 .pair .page{border-top:1px solid var(--line);font:17px/1.95 var(--ser);white-space:pre-wrap}

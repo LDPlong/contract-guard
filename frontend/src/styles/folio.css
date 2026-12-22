@@ -2,6 +2,7 @@
 * {
   box-sizing:border-box}
 html {
+  scrollbar-gutter:stable;
   font:16px/1.75 "Noto Sans SC","Microsoft YaHei",sans-serif;
   color:#1b332d;
   background:#f8f7f1;
@@ -57,6 +58,7 @@ h1,h2,h3,.ser {
 small {
   font-size:13px}
 .fplus-shell {
+  --header-height:clamp(76px,10vh,100px);
   min-height:100vh;
   background:linear-gradient(114deg,#faf9f5 26%,#f4f2eb 70%,#ebe7da);
   position:relative;
@@ -80,7 +82,7 @@ small {
   align-items:center;
   justify-content:space-between;
   gap:24px;
-  height:clamp(76px,10vh,100px);
+  height:var(--header-height);
   border-bottom:1px solid #615b4038}
 .logo {
   font:500 clamp(24px,2.1vw,32px)/1 var(--latin);
@@ -116,14 +118,18 @@ small {
   transform:translateX(-50%);
   position:absolute}
 .counter {
+  position:absolute;
+  left:calc(100% + 5px);
+  top:calc(50% - 22px);
   font-family:var(--latin);
-  font-size:16px;
-  line-height:22px;
+  font-size:13px;
+  line-height:20px;
   text-align:center;
   background:#1f5042;
   color:white;
-  min-width:22px;
-  border-radius:50%}
+  min-width:20px;
+  padding-inline:3px;
+  border-radius:10px}
 .btn {
   padding:12px 20px;
   background:#fffdf9;
@@ -459,16 +465,6 @@ small {
   padding:18px;
   color:#687268}
 
-.reading {
-  background:linear-gradient(125deg,#f7f6f0,#ece9df 90%)}
-.reading .head {
-  height:74px}
-.reading:before {
-  opacity:.55}
-.reading .wide {
-  width:min(90%,1310px)}
-.reading .logo {
-  font-size:25px}
 .tools {
   padding:22px 0 19px}
 .tools .btn {
@@ -487,51 +483,21 @@ small {
   color:#988866}
 .folio {
   margin:0 auto 12px;
-  position:relative;
-  isolation:isolate}
-.folio:before {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  inset:-6px -8px -11px;
-  background:linear-gradient(90deg,#245144,#13382e 49%,#071e18 50%,#11372c 51%,#235142);
-  border-radius:9px;
-  box-shadow:0 1px 1px #251b0e55,0 12px 30px #30261426}
+  border:1px solid var(--line);
+  border-radius:14px;
+  overflow:hidden;
+  background:#fffefa;
+  box-shadow:0 5px 18px #253f3208}
 .spread {
   display:grid;
-  grid-template-columns:1fr 1fr;
-  position:relative;
-  border-radius:4px;
-  background:#dfddcf;
-  box-shadow:0 1px #c2bdaa,0 3px #f6f4e6,0 4px #c6beac,0 6px #faf6e8}
+  grid-template-columns:repeat(2,minmax(0,1fr))}
 .page {
-  position:relative;
   min-width:0;
-  padding:clamp(24px,2.6vw,42px) clamp(35px,4vw,73px) 25px;
+  padding:clamp(20px,2vw,38px) clamp(24px,2.5vw,54px);
   display:flex;
-  flex-direction:column;
-  min-height:clamp(530px,66vh,740px);
-  background:linear-gradient(90deg,#f4f1e8 0%,#fffefa 1.3%,#fffefa 87%,#f3f0e8 97%,#d6cebb 100%);
-  border-radius:3px 0 0 3px}
+  flex-direction:column}
 .page.right {
-  background:linear-gradient(90deg,#b3a78b 0%,#e3ddcd .85%,#f4f1e6 3.5%,#fbfaf2 11%,#fdfbf4 98%,#f1eddf);
-  border-radius:0 3px 3px 0}
-.page.left {
-  padding-left:clamp(30px,3.6vw,60px)}
-.ribbon {
-  position:absolute;
-  right:9%;
-  top:-9px;
-  display:block;
-  width:32px;
-  height:66px;
-  background:linear-gradient(90deg,#0f3027,#215b49 20%,#124537 80%,#062f26);
-  clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);
-  box-shadow:inset 0 4px 3px #12271a55;
-  color:#dabe83;
-  font:italic 17px var(--latin);
-  padding-top:21px;
-  text-align:center}
+  border-left:1px solid var(--line)}
 .running {
   border-bottom:1px solid #cfc9b9;
   padding-bottom:12px;
@@ -544,8 +510,6 @@ small {
   font:italic 16px var(--latin);
   color:#886539;
   letter-spacing:0}
-.right .running {
-  padding-right:48px}
 .paper-title {
   font-size:clamp(22px,2vw,31px);
   text-align:center;
@@ -837,9 +801,9 @@ to {
 .appear,.noteBody,dialog[open] {
   animation:appear .32s ease-out}
 
-/* 宽屏首页共用一条对齐线。插画和标题也参考视口高度，给示例栏留出空间。 */
+/* 全站导航、首页、审阅、对照与法规库共用同一宽度。 */
 @media(min-width:1440px) {
-  .fplus-shell:has(.hero) .wide {
+  .wide {
     width:min(89%,max(1500px,180vh),2160px);
   }
   .hero {
@@ -875,12 +839,8 @@ to {
   .hero .actions {margin-block:3.5vh 14px}
   .catalog .examples {padding-block:clamp(16px,calc(10vh - 60px),32px)}
 }
-@media(min-width:1600px) {
-.page {
-  min-height:660px}
-}
 @media(max-width:1080px) {
-  .wide,.reading .wide {
+  .wide {
   width:92%}
 .hero {
   min-height:unset;
@@ -891,14 +851,6 @@ to {
   padding:4px 5%}
 .desk {
   font-size:1.04vw}
-.page {
-  padding:24px 32px}
-.page.left {
-  padding-left:38px}
-.ribbon {
-  width:25px;
-  height:54px;
-  padding-top:16px}
 .tools .btn {
   font-size:13px;
   padding:9px 13px}
@@ -921,7 +873,7 @@ to {
 }
 
 @media(max-width:870px) {
-  .logo,.reading .logo {
+  .logo {
   font-size:22px}
 .head nav button,.my {
   font-size:13px}
@@ -968,15 +920,21 @@ to {
   display:none!important}
 .mobile {
   display:inline-flex!important}
-.wide,.reading .wide {
+.wide {
   width:90%}
-.head,.reading .head {
-  height:66px}
-.logo,.reading .logo {
+.fplus-shell {
+  --header-height:66px}
+.logo {
   font-size:21px;
   gap:8px}
 .my {
   font-size:13px}
+.counter {
+  top:4px;
+  left:auto;
+  right:-7px;
+  min-width:17px;
+  line-height:17px}
 .hero {
   display:flex;
   flex-direction:column;
@@ -1040,14 +998,6 @@ to {
 .spread {
   display:flex;
   flex-direction:column}
-.page,.page.right,.page.left {
-  padding:20px 20px 16px;
-  background:#fffef9}
-.page.left {
-  padding-left:30px}
-.page.right {
-  border-top:1px dashed #a8a083;
-  background:linear-gradient(#edeade,#fcfaf0 16px)}
 .pagefoot,.bar .plain {
   display:none}
 .page .running {
@@ -1117,13 +1067,8 @@ dialog {
   padding:20px}
 dialog h2 {
   font-size:22px}
-.folio:before {
-  inset:-5px -5px -9px}
 .rev .paper-title {
   font-size:19px}
-.ribbon {
-  height:49px;
-  padding-top:11px}
 .mobile-menu {
   display:flex;
   flex-direction:column;
@@ -1143,7 +1088,7 @@ dialog h2 {
   font-size:15px}
 .head .my {
   gap:4px}
-.logo,.reading .logo {
+.logo {
   font-size:19px}
 .trail {
   font-size:14px}
@@ -1155,7 +1100,7 @@ dialog h2 {
   flex-wrap:wrap}
 .annotation {
   width:60%;
-  left:41%}
+  left:40%}
 }
 
 @media(prefers-reduced-motion:reduce) {
@@ -1164,7 +1109,7 @@ dialog h2 {
   transition:none!important}
 }
 @media print {
-  body:has(dialog[open]) #root,.head,.tools,.bar,.fine,.actions,.ribbon,button.close,.dlgactions,.lineitem button,.toast {
+  body:has(dialog[open]) #root,.head,.tools,.bar,.fine,.actions,button.close,.dlgactions,.lineitem button,.toast {
   display:none!important}
 dialog[open] {
   position:static;
@@ -1176,7 +1121,7 @@ dialog::backdrop {
   background:white}
 body,.fplus-shell,.page,.page.right,.spread {
   background:white}
-.folio:before,.fplus-shell:before {
+.fplus-shell:before {
   display:none}
 .spread {
   box-shadow:none;
@@ -1225,8 +1170,6 @@ body,.fplus-shell,.page,.page.right,.spread {
   min-height:96px}
 .noteBody .btn.saved {
   background:#ebf1e9}
-.page.right .running {
-  padding-right:clamp(58px,5vw,84px)}
 .rev .page .running {
   min-height:36px}
 .rev .change {
@@ -1260,8 +1203,6 @@ body,.fplus-shell,.page,.page.right,.spread {
   display:inline-flex}
 .annotation {
   bottom:5%}
-.right .running {
-  padding-right:50px}
 .reading .tools {
   flex-direction:column;
   align-items:flex-start}
@@ -1309,8 +1250,6 @@ body,.fplus-shell,.page,.page.right,.spread {
   white-space:nowrap}
 .examples small {
   text-wrap:balance}
-.ribbon {
-  height:46px}
 .reading .tools .actions {
   flex-wrap:wrap}
 }
@@ -1322,7 +1261,7 @@ body,.fplus-shell,.page,.page.right,.spread {
   font-weight:600}
 .change .state {
   align-self:center}
-.reading .head nav .active,.rev .page strong {
+.rev .page strong {
   color:var(--pine)}
 .change:hover {
   background:#e3ded03b}
@@ -1353,7 +1292,7 @@ body,.fplus-shell,.page,.page.right,.spread {
 @media(max-width:1023px){
  .fp .spread{grid-template-columns:1fr}
  .fp .page{min-height:0;padding:24px;background:#fffdf8}
- .fp .page.right{border-top:1px solid var(--line);background:#fcf9ee}
+ .fp .page.right{border-left:0;border-top:1px solid var(--line);background:#fcf9ee}
  .fp .tools{gap:12px}
  .fp .trail{font-size:16px}
 }
@@ -1386,7 +1325,7 @@ footer.app-chrome nav{font-size:14px;color:var(--pine)}
 
 /* 合同审阅：原文与分析独立滚动，工具栏常驻。 */
 @media(min-width:901px) {
-  .review-view .tools {padding-block:12px}
+  .reading .tools {padding-block:12px}
 }
 .review-workspace {
   --gutter:clamp(18px,1.65vw,28px);
@@ -1394,7 +1333,7 @@ footer.app-chrome nav{font-size:14px;color:var(--pine)}
   display:grid;
   grid-template-columns:minmax(0,1.38fr) minmax(370px,1fr);
   gap:clamp(16px,1.4vw,24px);
-  height:clamp(490px,calc(100dvh - 200px),980px);
+  height:clamp(490px,calc(100dvh - var(--header-height) - 126px),980px);
   color:var(--ink);
 }
 .reader,.analysis-panel {
