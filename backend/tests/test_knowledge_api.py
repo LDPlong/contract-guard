@@ -9,8 +9,8 @@ from httpx import ASGITransport, AsyncClient
 
 from app.core.config import BACKEND_DIR, get_settings
 from app.main import app
-from app.models.base import SessionLocal, init_models
-from app.models.knowledge import KnowledgeDoc
+from app.models.base import init_models
+from app.services.rag.catalog import ensure_catalog
 from app.services.rag.indexer import parse_corpus_file, write_index
 
 CORPUS_DIR = BACKEND_DIR / "app" / "data" / "corpus"
@@ -23,24 +23,7 @@ async def _seed() -> None:
     for order, path in enumerate(sorted(CORPUS_DIR.glob("*.md"))):
         chunks.extend(parse_corpus_file(path, doc_order=order))
 
-    async with SessionLocal() as session:
-        session.add_all(
-            [
-                KnowledgeDoc(
-                    id=c.id,
-                    source=c.source,
-                    title=c.title,
-                    article_no=c.article_no,
-                    version=c.version or None,
-                    content=c.content,
-                    checksum=c.checksum,
-                    article_index=c.article_index,
-                    doc_order=c.doc_order,
-                )
-                for c in chunks
-            ]
-        )
-        await session.commit()
+    await ensure_catalog()
 
     write_index(chunks, get_settings().index_path)
 
@@ -58,6 +41,15 @@ async def client():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
+
+
+@pytest.mark.asyncio
+async def test_citation_resolves_after_bootstrap_and_repeat_is_noop(client):
+    assert await ensure_catalog() == 0
+    entry = (await client.get("/api/v1/knowledge/articles/civil_code:四百九十七")).json()["data"]
+    assert entry["source"] == "民法典" and entry["article_no"] == "第四百九十七条"
+    assert entry["effective_date"] == "2021-01-01"
+    assert "格式条款" in entry["content"]
 
 
 @pytest.mark.asyncio

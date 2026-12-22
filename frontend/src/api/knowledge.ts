@@ -37,6 +37,10 @@ export function fetchSources(): Promise<{ items: LawSource[] }> {
   return request({ url: '/knowledge/sources', method: 'GET' })
 }
 
+export function fetchArticle(id: string): Promise<LawArticle> {
+  return request({ url: '/knowledge/articles/' + encodeURIComponent(id), method: 'GET' })
+}
+
 export function fetchArticles(params: {
   source?: string
   q?: string

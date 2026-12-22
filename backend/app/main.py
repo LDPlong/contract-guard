@@ -26,6 +26,7 @@ from app.core.logging import get_logger, request_id_ctx, setup_logging
 from app.core.ratelimit import client_ip, daily_quota, is_exempt, is_heavy, limiter, quota_bucket
 from app.models.base import engine, init_models
 from app.services.document_service import repair_stale_parsing
+from app.services.rag.catalog import ensure_catalog
 
 settings = get_settings()
 log = get_logger(__name__)
@@ -46,6 +47,7 @@ async def lifespan(app: FastAPI):
     setup_logging("DEBUG" if settings.app_env == "dev" else "INFO")
     settings.ensure_dirs()
     await init_models()
+    await ensure_catalog()
     await repair_stale_parsing()
 
     log.info(

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from datetime import date
 from pathlib import Path
 
 from sqlalchemy import delete
@@ -20,40 +19,15 @@ from sqlalchemy import delete
 from app.core.config import get_settings
 from app.models.base import SessionLocal, init_models
 from app.models.knowledge import KnowledgeDoc
+from app.services.rag.catalog import catalog_entry
 from app.services.rag.embedder import Embedder
 from app.services.rag.indexer import Chunk, load_bm25, parse_corpus_file, write_index
-
-
-def _to_date(raw: str | None) -> date | None:
-    if not raw:
-        return None
-    try:
-        year, month, day = (int(x) for x in raw.split("-")[:3])
-        return date(year, month, day)
-    except (ValueError, TypeError):
-        return None
 
 
 async def _persist(chunks: list[Chunk]) -> int:
     async with SessionLocal() as session:
         await session.execute(delete(KnowledgeDoc))
-        session.add_all(
-            [
-                KnowledgeDoc(
-                    id=c.id,
-                    source=c.source,
-                    title=c.title,
-                    article_no=c.article_no,
-                    version=c.version or None,
-                    effective_date=_to_date(c.effective_date),
-                    content=c.content,
-                    checksum=c.checksum,
-                    article_index=c.article_index,
-                    doc_order=c.doc_order,
-                )
-                for c in chunks
-            ]
-        )
+        session.add_all([catalog_entry(c) for c in chunks])
         await session.commit()
     return len(chunks)
 

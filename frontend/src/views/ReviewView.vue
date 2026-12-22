@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
                 <b v-if="current.needs_review">需复核</b>
               </div>
               <h2>{{ current.title }}</h2>
-              <small v-if="source && source.text.length>400">此段较长，模型可能只查看了节选，请核对全文。</small>
+              <small v-if="source && source.text.trim().replace(/\s+/g, ' ').length>1200">本条仅审查节选，请核对全文。</small>
               <p v-if="current.impact">{{ current.impact }}</p>
               <Amounts v-if="source" :items="amounts" :clause-ids="[source.id]" @locate="store.select"/>
               <details v-if="current.reason.length>85" class="proof">
@@ -161,7 +161,8 @@ onBeforeUnmount(() => {
                 <summary>核对依据 · {{ current.legal_basis.length }} 条引用</summary>
                 <p v-if="source">相关段落（请复核定位） · {{ source.text }}</p>
                 <p v-for="b in current.legal_basis" :key="b.chunk_id">
-                  <RouterLink to="/laws">《{{ b.source }}》{{ b.article }}</RouterLink>　{{ b.quote }}
+                  <RouterLink :to="{name:'laws',query:{article:b.chunk_id}}" target="_blank" rel="noopener"
+                    title="在新标签页核对原文">《{{ b.source }}》{{ b.article }} ↗</RouterLink>　{{ b.quote }}
                 </p>
                 <p v-if="!current.legal_basis.length">暂无可核验的法条摘录，请结合原文自行核对。</p>
                 <p v-if="current.suggestion">{{ current.suggestion }}</p>

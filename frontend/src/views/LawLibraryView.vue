@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Loader2, Search } from 'lucide-vue-next'
 import {
+  fetchArticle,
   fetchArticles,
   fetchSources,
   searchKnowledge,
@@ -11,6 +13,27 @@ import {
 } from '@/api/knowledge'
 
 const PAGE_SIZE = 30
+
+const route = useRoute()
+const cited = ref<LawArticle>()
+const citationError = ref(false)
+watch(() => route.query.article, async (id, _, onCleanup) => {
+  let active = true
+  onCleanup(() => { active = false })
+  cited.value = undefined
+  citationError.value = false
+  if (!id) return
+  if (typeof id !== 'string' || !/^[a-z_]+:[一二三四五六七八九十百千零〇0-9]+(?:#\d+)?$/.test(id)) {
+    citationError.value = true
+    return
+  }
+  try {
+    const result = await fetchArticle(id)
+    if (active) cited.value = result
+  } catch {
+    if (active) citationError.value = true
+  }
+}, { immediate: true })
 
 const sources = ref<LawSource[]>([])
 const activeSource = ref<string>('')
@@ -113,7 +136,7 @@ onMounted(async () => {
       <div>
         <h1 class="font-serif text-[24px] leading-tight text-ink">法规库</h1>
         <p class="mt-1.5 text-[11.5px] text-ink-faint">
-          五部法律全文，按条浏览或检索；结论里引用的法条都能在这里查到原文。
+          按条浏览或检索。本页展示项目收录的版本，请核对施行日期和适用条件。
         </p>
       </div>
 
@@ -134,6 +157,20 @@ onMounted(async () => {
         </button>
       </div>
     </header>
+
+    <section v-if="route.query.article" class="mt-6 border-l-2 border-accent bg-white p-5" aria-live="polite" aria-label="手记引用原文">
+      <p class="label">手记引用原文</p>
+      <template v-if="cited">
+        <h2 class="mt-2 font-serif text-[19px] text-ink">《{{ cited.source }}》{{ cited.article_no }}</h2>
+        <p class="mt-1 text-[12px] text-ink-soft">{{ cited.version }}
+          <span v-if="cited.effective_date"> · {{ cited.effective_date }} 施行</span>
+          <span v-if="cited.id.includes('#')"> · 引用片段 {{ cited.id.split('#')[1] }}</span>
+        </p>
+        <p class="mt-4 whitespace-pre-wrap text-[14px] leading-[2] text-ink">{{ cited.content }}</p>
+      </template>
+      <p v-else-if="citationError" role="alert" class="mt-2 text-risk-high">无法定位这条引用，请按法规名称和条号核对。</p>
+      <p v-else class="mt-2 text-ink-soft">正在读取引用原文…</p>
+    </section>
 
     <!-- 加载 / 检索失败：给一句人话，而不是让异常冒到全局提示条 -->
     <div
