@@ -25,6 +25,7 @@ class ChecklistItem:
     weight: str = "medium"
     mode: str = "judge"  # judge | missing_check
     required_terms: list[str] = field(default_factory=list)
+    pinned_only: bool = False  # 易混淆的主题仅提供清单内可回查的条文
 
 
 @dataclass

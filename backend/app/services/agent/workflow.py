@@ -19,7 +19,7 @@ from app.core.logging import get_logger
 from app.services.agent.checklist import Checklist, ChecklistItem, load_checklist
 from app.services.agent.framework import open_question_of, review_framework, stance_of
 from app.services.agent.gating import Candidate, Gate
-from app.services.agent.prompts import PROMPT_VERSION, SYSTEM, build_user
+from app.services.agent.prompts import PROMPT_VERSION, SYSTEM, build_user, is_excerpt
 from app.services.agent.tools import (
     calc_safety_score,
     check_missing,
@@ -318,7 +318,7 @@ async def _judge_item(
     # 参考法条优先：清单里点名的那几条按条精确取，检索只做补充
     pinned = retriever.resolve_refs(item.legal_refs)
     try:
-        retrieved = await retriever.search(item.query, top_k=PROMPT_LAW_TOP)
+        retrieved = [] if item.pinned_only else await retriever.search(item.query, top_k=PROMPT_LAW_TOP)
     except Exception:  # noqa: BLE001
         retrieved = []
     pinned_ids = {c.chunk_id for c in pinned}
@@ -395,16 +395,19 @@ def _dedupe(findings: list[FindingDraft]) -> list[FindingDraft]:
     return sorted(best.values(), key=lambda f: order[f.risk_level], reverse=True)
 
 
-def _flag_empty_amounts(clauses: list[Clause], findings: list[FindingDraft]) -> int:
+def _flag_incomplete_clauses(clauses: list[Clause], findings: list[FindingDraft]) -> int:
     """不依赖整篇模板密度。每条只提示一次，保留同条已有的风险等级和引用。"""
     first = {}
     for finding in findings:
         first.setdefault(finding.clause_seq, finding)
     added = 0
-    message = "此处金额疑似留空，请核对原件和实际填写数额。"
     for clause in clauses:
-        if not has_empty_amount(clause.text):
+        blank, clipped = has_empty_amount(clause.text), is_excerpt(clause.text)
+        if not blank and not clipped:
             continue
+        message = "此处金额疑似留空，请核对原件和实际填写数额。" if blank else ""
+        if clipped:
+            message += "本条较长，自动审查仅覆盖节选，请逐段核对全文。"
         finding = first.get(clause.seq)
         if finding:
             added += int(not finding.needs_review)
@@ -413,10 +416,11 @@ def _flag_empty_amounts(clauses: list[Clause], findings: list[FindingDraft]) -> 
         else:
             added += 1
             findings.append(FindingDraft(
-                item_id=f"AMT_{clause.seq}", category="金额", risk_level=RiskLevel.NONE,
-                title="金额待核对", reason=message, needs_review=True,
-                suggestion="确认金额后再审查这份合同。",
-                impact="当前无法核实实际金额。",
+                item_id=f"LONG_{clause.seq}" if clipped else f"AMT_{clause.seq}",
+                category="长条款" if clipped else "金额", risk_level=RiskLevel.NONE,
+                title="长条款待核对" if clipped else "金额待核对", reason=message, needs_review=True,
+                suggestion="请对照原件逐段确认。" if clipped else "确认金额后再审查这份合同。",
+                impact="节选可能遗漏重要条件。" if clipped else "当前无法核实实际金额。",
                 clause_id=_clause_key(clause), clause_seq=clause.seq,
                 clause_no=clause.clause_no, page_no=clause.page_no,
             ))
@@ -546,7 +550,7 @@ async def run_review(
         results = _soften_blank_template(results)
     findings = _dedupe(results)
     needs_review = sum(1 for f in results if f.needs_review)
-    needs_review += _flag_empty_amounts(clauses, findings)
+    needs_review += _flag_incomplete_clauses(clauses, findings)
     missing_count = sum(
         1
         for f in findings

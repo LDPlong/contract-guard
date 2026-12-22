@@ -12,10 +12,11 @@ from app.services.rag.types import RetrievedChunk
 
 # 1.5 在确认命中后参考清单权重。历史结果沿用生成时的分数和已校验引用。
 # 1.6 仅在聚合阶段补充空白金额复核，不改变模型输入。
-PROMPT_VERSION = "judge-1.6"
-VERIFIED_PROMPT_VERSIONS = frozenset({"judge-1.3", "judge-1.4", "judge-1.5", PROMPT_VERSION})
+# 1.7 长条款保留关键词上下文和末段，节选需人工复核。
+PROMPT_VERSION = "judge-1.7"
+VERIFIED_PROMPT_VERSIONS = frozenset({"judge-1.3", "judge-1.4", "judge-1.5", "judge-1.6", PROMPT_VERSION})
 
-MAX_CLAUSE_CHARS = 400
+MAX_CLAUSE_CHARS = 1200
 MAX_LAW_CHARS = 300
 
 SYSTEM = """你是合同条款风险审查助手，面向没有法律背景的个人用户。
@@ -60,13 +61,36 @@ def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + "…"
 
 
+def is_excerpt(text: str) -> bool:
+    return len(" ".join(text.split())) > MAX_CLAUSE_CHARS
+
+
+def _clause_excerpt(text: str, keywords: list[str]) -> str:
+    text = " ".join(text.split())
+    if len(text) <= MAX_CLAUSE_CHARS:
+        return text
+    # 保留首尾各四分之一，中间优先看本项较具体的关键词，避免重复展示。
+    edge = MAX_CLAUSE_CHARS // 4
+    middle = text[edge:-edge]
+    start = (len(middle) - 2 * edge) // 2
+    for keyword in sorted(keywords, key=len, reverse=True):
+        pos = middle.find(keyword)
+        if pos >= 0:
+            start = min(max(0, pos - edge), len(middle) - 2 * edge)
+            break
+    end = start + 2 * edge
+    gap = "【中间省略】"
+    return (text[:edge] + (gap if start else "") + middle[start:end]
+            + (gap if end < len(middle) else "") + text[-edge:])
+
+
 def build_user(
     item: ChecklistItem,
     candidates: list[Clause],
     chunks: list[RetrievedChunk],
 ) -> str:
     clause_block = "\n".join(
-        f"段号 {c.seq} [{c.clause_no or f'第{c.seq}段'}]（第 {c.page_no} 页）{_clip(c.text, MAX_CLAUSE_CHARS)}"
+        f"段号 {c.seq} [{c.clause_no or f'第{c.seq}段'}]（第 {c.page_no} 页）{_clause_excerpt(c.text, item.keywords)}"
         for c in candidates
     ) or "（未匹配到相关条款）"
 

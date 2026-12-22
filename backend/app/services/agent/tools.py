@@ -30,7 +30,7 @@ BLANK_TEMPLATE_DENSITY = 2.0
 
 # PDF 抽取可能只保留空格，也可能保留下划线。金额单位说明（如“单位为 元”）除外。
 _EMPTY_AMOUNT = re.compile(
-    r"(?:(?<![_＿])[_＿]{2,}\s*|(?:金额|工资|租金|费用|押金|违约金|标准|人民币)"
+    r"(?:(?<![_＿])[_＿]{2,}\s*|(?:金额|工资|租金|费用|押金|违约金|标准|人民币(?:大写|小写)?)"
     r"(?:\s*[为：:])?(?:\s+或)?\s+)元"
 )
 
@@ -59,6 +59,12 @@ def calc_safety_score(risk_levels: list[str], missing_items: int = 0) -> int:
     return max(SCORE_MIN, min(SCORE_MAX, score))
 
 
+_DOOR = r"位于[^。；，,;]{1,60}[零〇一二三四五六七八九十百千两\d](?:号|栋|室|幢)"
+_PROPERTY_LOCATION = re.compile(
+    rf"(?:房屋|住房|公寓|租赁物){_DOOR}|{_DOOR}[^。；，,;]{{0,16}}的(?:房屋|住房|公寓)"
+)
+
+
 def check_missing(full_text: str, required_terms: list[str]) -> list[str]:
     """检测必备要素是否出现，返回缺失项。
 
@@ -68,6 +74,8 @@ def check_missing(full_text: str, required_terms: list[str]) -> list[str]:
     missing: list[str] = []
     for term in required_terms:
         alternatives = [part for part in term.split("|") if part]
+        if "地址" in alternatives and _PROPERTY_LOCATION.search(re.sub(r"\s+", "", full_text)):
+            continue
         if not any(alt in full_text for alt in alternatives):
             missing.append(alternatives[0] if alternatives else term)
     return missing

@@ -14,7 +14,7 @@ def test_prompt_includes_current_checklist_weight(weight):
     assert f"【命中后的参考等级】{weight}" in prompt
 
 
-@pytest.mark.parametrize("version", ["judge-1.3", "judge-1.4", "judge-1.5", PROMPT_VERSION, "judge-1.2", "unknown"])
+@pytest.mark.parametrize("version", ["judge-1.3", "judge-1.4", "judge-1.5", "judge-1.6", PROMPT_VERSION, "judge-1.2", "unknown"])
 def test_history_preserves_verified_versions_only(version):
     review = SimpleNamespace(
         id="r", document_id="d", status="done", safety_score=76, summary="原有结论",

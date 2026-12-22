@@ -71,6 +71,14 @@ def test_check_missing_accepts_synonym_alternatives():
     assert check_missing(vague, ["租金", "地址|坐落"]) == ["地址"]
 
 
+def test_address_requires_rental_context_not_just_location():
+    terms = ["地址|坐落"]
+    assert check_missing("出租人将位于榆树街十八号的房屋交给乙方。", terms) == []
+    assert check_missing("租赁房屋位于松林路88号。", terms) == []
+    assert check_missing("中介公司位于榆树街十八号。房屋另议。", terms) == ["地址"]
+    assert check_missing("租赁房屋位于待定区域。", terms) == ["地址"]
+
+
 # ---------- 预筛 ----------
 
 
@@ -125,9 +133,34 @@ def fake_client(payload: dict) -> LLMClient:
 CLAUSE_OK = [make_clause(1, "乙方逾期支付租金的，应按约定支付违约金。", "第二条")]
 
 
+def test_long_clause_keeps_tail_and_keyword_context():
+    from app.services.agent.prompts import build_user
+    for text in ["交接记录。" * 103 + "违约金为十万元。",
+                 "交接记录。" * 390 + "违约金为十万元。" + "查验明细。" * 460]:
+        prompt = build_user(make_item(), [make_clause(2, text)], [])
+        assert "违约金为十万元" in prompt
+        assert len(prompt) < 2000
+
+
+@pytest.mark.asyncio
+async def test_clipped_text_cannot_produce_unqualified_safe_score():
+    clause = make_clause(1, "违约金" + "交接记录。" * 500, "第一条")
+    events = [e async for e in run_review(
+        clauses=[clause], full_text=clause.text, contract_type="lease",
+        checklist=Checklist(contract_type="lease", version="test", items=[make_item()]),
+        retriever=FakeRetriever([RetrievedChunk("ref", "条文", 0.9, "第一条", "测试")]),
+        client=fake_client(dict(hit=False, risk_level="none", legal_basis=[], confidence=0.95)),
+    )]
+    done = events[-1]["data"]
+    assert done["safety_score"] is None and done["needs_review"] == 1
+    assert done["findings"][0]["clause_no"] == "第一条"
+    assert "节选" in done["findings"][0]["reason"]
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text, level, pending", [
     ("违约金为 ____ 元。", "none", True),
+    ("违约金为人民币大写\n元。", "none", True),
     ("违约金为  或\n元。", "medium", True),
     ("违约金为人民币＿＿元，押金一律不退。", "high", True),
     ("违约金为 300 元。", "medium", False),
@@ -150,6 +183,19 @@ async def test_unfilled_amount_blocks_score_without_erasing_risk(text, level, pe
         assert finding["needs_review"] and finding["clause_no"] == "第二条"
         assert finding["risk_level"] == level
         assert "金额" in finding["reason"]
+
+
+@pytest.mark.asyncio
+async def test_pinned_only_cannot_substitute_similar_article_when_missing():
+    board = Checklist(contract_type="lease", version="test", items=[make_item(pinned_only=True)])
+    retriever = FakeRetriever([RetrievedChunk("wrong", "无关", 0.99, "第一条", "测试")])
+    events = [event async for event in run_review(
+        clauses=CLAUSE_OK, full_text=CLAUSE_OK[0].text, contract_type="lease",
+        checklist=board, retriever=retriever, client=fake_client({}))]
+    done = events[-1]["data"]
+    assert not retriever.queries
+    assert done["needs_review"] and done["safety_score"] is None
+    assert not done["findings"][0]["legal_basis"]
 
 
 @pytest.mark.asyncio

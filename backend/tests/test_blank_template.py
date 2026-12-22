@@ -40,7 +40,7 @@ def test_empty_input_is_not_blank_template() -> None:
 def test_sparse_amount_gaps_are_located_separately_in_labor_form():
     clauses = _clauses("示范文本_江西省劳动合同.pdf")
     findings = []
-    assert workflow._flag_empty_amounts(clauses, findings) == len(findings) > 0
+    assert workflow._flag_incomplete_clauses(clauses, findings) == len(findings) > 0
     assert len({f.item_id for f in findings}) == len(findings)
     assert all(f.needs_review and f.risk_level == "none" for f in findings)
     assert any(f.clause_no == "第七条" for f in findings)
