@@ -17,6 +17,15 @@ CASES = [
 ]
 
 
+# 同一审查项、不同后果，单独运行以检查模型是否机械复制清单权重。
+RENT = "出租人与承租人签订一年期房屋租赁合同，初始月租金为三千元。"
+GRADING_CASES = [
+    ("lease", "L06", "none", RENT, "租期内租金固定，出租人不得单方涨租。"),
+    ("lease", "L06", "medium", RENT, "出租人可随时单方上调租金，涨幅不限。"),
+    ("lease", "L06", "high", RENT, "出租人可随时单方上调租金，涨幅不限。次月起必须按初始租金十倍支付，不得拒绝。"),
+]
+
+
 def render(a, b):
     with pymupdf.open() as pdf:
         page = pdf.new_page()
@@ -38,6 +47,8 @@ def run(client, case):
                       if line.startswith("data:") and '"findings"' in line)
         hits = [r for r in result["findings"] if r["item_id"] == item]
         return {"id":item, "type_ok":kind == data["contract_type"], "expected": expected,
+                "skipped":item in result["skipped_items"], "version":result["prompt_version"],
+                "needs_review":any(h.get("needs_review") for h in hits),
                 "actual":[(h["clause_no"],h["risk_level"]) for h in hits],
                 "extra":[r["item_id"] for r in result["findings"] if r["item_id"] != item],
                 "seconds": round(time.perf_counter()-start,1)}
@@ -48,9 +59,10 @@ def run(client, case):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", required=True, type=int)
+    parser.add_argument("--grading", action="store_true", help="only run the three rent adjustment variants")
     parser.add_argument("--live", action="store_true", required=True, help="uses the server's configured model")
     args = parser.parse_args()
     with httpx.Client(base_url=f"http://127.0.0.1:{args.port}/api/v1/", trust_env=False, timeout=180,
                       headers={"X-Session-Id":uuid.uuid4().hex}) as client:
-        for case in CASES:
+        for case in GRADING_CASES if args.grading else CASES:
             print(json.dumps(run(client, case), ensure_ascii=False), flush=True)

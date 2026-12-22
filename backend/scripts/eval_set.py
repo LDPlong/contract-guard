@@ -147,22 +147,13 @@ def summarize(results: list[SampleResult], labels: dict) -> dict:
     problem = [r for r in results if r.group == "problem"]
     fair = [r for r in results if r.group == "fair"]
 
-    def recall(level: str | None) -> tuple[int, int]:
-        hit = total = 0
-        for r in problem:
-            spec = by_file[r.file]
-            for exp in spec.get("expected", []):
-                if level and exp["risk_level"] != level:
-                    continue
-                total += 1
-                if r.found.get(exp["item_id"], "none") in HIT_LEVELS:
-                    hit += 1
-        return hit, total
-
-    # 旧标注允许多个条号。缺失项单列，不把无页码的推断计为定位正确。
+    # 分级按同一审查项的最高等级计算，漏检也保留在分母中。定位单独看具体发现。
+    grade_counts = {level: {"high": 0, "medium": 0, "other": 0} for level in HIT_LEVELS}
     located = strict = annotated = 0
     for r in problem:
         for exp in by_file[r.file].get("expected", []):
+            actual = r.found.get(exp["item_id"], "none")
+            grade_counts[exp["risk_level"]][actual if actual in HIT_LEVELS else "other"] += 1
             numbers = re.findall(r"第[一二三四五六七八九十百零〇0-9]+条", exp.get("clause", ""))
             if not numbers:
                 continue
@@ -172,13 +163,19 @@ def summarize(results: list[SampleResult], labels: dict) -> dict:
             located += int(bool(hits))
             strict += int(any(f["risk_level"] == exp["risk_level"] for f in hits))
 
-    all_hit, all_total = recall(None)
+    def recall(level: str) -> tuple[int, int]:
+        row = grade_counts[level]
+        return row["high"] + row["medium"], sum(row.values())
+
     high_hit, high_total = recall("high")
     med_hit, med_total = recall("medium")
+    all_hit, all_total = high_hit + med_hit, high_total + med_total
     fp_count = sum(len(r.false_positives) for r in fair)
     fair_clauses = sum(r.clause_count for r in fair)
 
     return {
+        "grade_counts": grade_counts,
+        "graded": (sum(grade_counts[k][k] for k in HIT_LEVELS), all_total),
         "located": (located, annotated),
         "strict": (strict, annotated),
         "classified": (sum(r.detected_type == r.contract_type for r in results),
@@ -207,7 +204,8 @@ def to_markdown(results: list[SampleResult], stat: dict, labels: dict) -> str:
     lines.append("")
     lines.append("| 指标 | 结果 |")
     lines.append("|---|---|")
-    for key, title in [("classified", "分类"), ("located", "检查项与条号"), ("strict", "检查项、条号与等级")]:
+    for key, title in [("classified", "分类"), ("graded", "检查项与等级"),
+                       ("located", "检查项与条号"), ("strict", "检查项、条号与等级")]:
         hit, count = stat[key]
         lines.append(f"| {title} | {hit}/{count} |" if count else f"| {title} | 未标注 |")
     ah, at = stat["recall_all"]
@@ -220,6 +218,23 @@ def to_markdown(results: list[SampleResult], stat: dict, labels: dict) -> str:
         f"| 示范文本误报 | {stat['false_positive']} 条 / {stat['fair_clauses']} 条款"
         f"（{stat['fp_rate'] * 100:.1f}%） |"
     )
+    lines.append("")
+    lines.extend([
+        "## 风险等级对照", "",
+        "按每个关注项的最高等级统计，不要求条号一致。低风险、未判定和漏检均计入末列。", "",
+        "| 标注等级 | 判高 | 判中 | 未检出中高风险 |", "|---|---:|---:|---:|",
+    ])
+    for key, name in [("high", "高"), ("medium", "中")]:
+        row = stat["grade_counts"][key]
+        lines.append(f"| {name} | {row['high']} | {row['medium']} | {row['other']} |")
+    lines.append("")
+    for r in results:
+        if r.group != "problem":
+            continue
+        for exp in by_file[r.file].get("expected", []):
+            actual = r.found.get(exp["item_id"])
+            if actual in HIT_LEVELS and actual != exp["risk_level"]:
+                lines.append(f"- {r.title} · {exp['item_id']} · {exp['risk_level']} → {actual}")
     lines.append("")
     lines.append("## 逐份明细")
     lines.append("")
@@ -249,7 +264,7 @@ def to_markdown(results: list[SampleResult], stat: dict, labels: dict) -> str:
         lines.append("## 对照组误报明细")
         lines.append("")
         lines.append("示范文本是**未填写**的模板，空白处被判为「未约定」属口径问题，已由空白模板识别降级；"
-                     "仍判为中风险的部分逐条列出。")
+                     "仍判为中、高风险的部分逐条列出。")
         lines.append("")
         for r in fair:
             if not r.false_positives:
@@ -274,7 +289,7 @@ def to_markdown(results: list[SampleResult], stat: dict, labels: dict) -> str:
     lines.append("- **optional**：命中加分、不命中不扣分，不计入召回分母。")
     lines.append("- **误报**：仅以对照组的官方示范文本为分母；问题样本上的额外发现不记为误报（可能确实是漏标的问题）。")
     lines.append("- **空白模板**：平均每条款填空标记 ≥ 2 处即判定为未填写的模板，中风险结论降为低风险并标注需复核，"
-                 "高风险不受影响（见 `app/services/agent/tools.py`）。")
+                 "高风险不受影响。局部空白金额的复核提示不改动已有等级。")
     return "\n".join(lines)
 
 
@@ -324,7 +339,7 @@ async def main() -> None:
     print(f"示范文本误报   {stat['false_positive']} 条 / {stat['fair_clauses']} 条款")
     print(f"平均耗时       {stat['avg_elapsed']:.1f}s")
 
-    for k in ("classified", "located", "strict"):
+    for k in ("classified", "graded", "grade_counts", "located", "strict"):
         print(k, stat[k])
     missed_total = [f"{r.title}: {','.join(r.missed)}" for r in results if r.missed]
     if missed_total:
