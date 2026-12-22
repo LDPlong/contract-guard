@@ -29,6 +29,10 @@ def test_rent_examples(rent,text,expected):
     rows=calculate_rent([clause(1,rent),clause(2,text)],"2")
     assert rows[0]["cents"] == expected
     assert rows[0]["sources"] and (rows[0]["formula"] if expected else rows[0]["reason"])
+    assert rows[0]["unit"] == ("元/月" if "管理费每月" in text else "元")
+    assert rows[0]["sources"][0] == {"id": "2", "no": "第2条"}
+    if expected is not None and rent:
+        assert {"id": "1", "no": "第1条"} in rows[0]["sources"]
 
 def test_deposit_reference_and_conflict():
     rows = [clause(1,"月租金3200元，押金一个月租金。"), clause(2,"提前退租扣留全部押金，押金不予退还。")]
