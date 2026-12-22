@@ -78,7 +78,7 @@ onMounted(() => {
       </ErrorBoundary>
     </main>
 
-    <AssistantDock />
+    <AssistantDock v-if="route.name !== 'review'" />
     <NoteSheet />
 
     <footer class="app-chrome mt-auto border-t border-line">

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, FileDiff, Printer, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-vue-next'
+import { ArrowLeft, FileDiff, Printer, ChevronLeft, ChevronRight, ChevronDown, MessageCircle, ListChecks, NotebookPen, Sparkles } from 'lucide-vue-next'
+import AssistantDock from '@/components/AssistantDock.vue'
 import AgentTrace from '@/components/AgentTrace.vue'
 import ClauseViewer from '@/components/ClauseViewer.vue'
 import HistoryMenu from '@/components/HistoryMenu.vue'
@@ -44,7 +45,10 @@ function move(next:number) {
   store.select(current.value?.clause_id ?? null)
 }
 function select(id:string|null) {
-  const n = store.findings.findIndex(f => f.clause_id === id)
+  // 同一条款可能有多条批注，点击条款时优先展示与标签等级一致的批注。
+  if (!id) return store.select(null)
+  const level = store.highlightedClauses[id]
+  const n = store.findings.findIndex(f => f.clause_id === id && f.risk_level === level)
   if (n >= 0) move(n)
   else store.select(id)
 }
@@ -80,7 +84,8 @@ function approve(masks:MaskPlan) {
 }
 function ask(){
   if(!store.masks){action.value='ask';preview.value?.open();return}
-  app.openAssistant(current.value ? (current.value.title+' '+current.value.reason).slice(0,400) : '租赁费用试算')
+  const finding = current.value
+  app.openAssistant(finding && !finding.clause_id ? (finding.title+' '+finding.reason).slice(0,400) : '')
 }
 function start() {
   if (store.phase !== 'ready' && !confirm('重新审查将再次调用模型，继续吗？')) return
@@ -100,7 +105,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="fp wide print:hidden">
+  <div class="fp wide review-view print:hidden">
     <div class="between tools wrap">
       <div class="fp-row trail"><button class="plain" @click="router.push('/')"><ArrowLeft/>首页</button>
         <em>/</em>{{ store.document ? types[store.document.contract_type] : '读取中' }}<em>/</em>审阅手记</div>
@@ -113,18 +118,29 @@ onBeforeUnmount(() => {
     <div v-if="store.error" role="alert" class="issue">
       {{ store.error }} <button class="plain" @click="store.resume(docId)">重新读取</button>
     </div>
-    <div v-if="store.document" class="folio">
+    <template v-if="store.document">
       <PrivacyPreview :key="docId" ref="preview" :doc="store.document" @approve="approve"/>
-      <div class="spread reading-pages">
-        <div class="page left">
-          <div class="running between"><span>合同原文</span><i>Original</i></div>
-          <h1 class="paper-title">{{ store.document.filename.replace(/\.[^.]+$/, '') }}</h1>
-          <ClauseViewer :key="docId" class="reader" :document-id="docId" :document="store.document"
-            :highlights="store.highlightedClauses" :active-clause-id="store.activeClauseId" @select="select"/>
-        </div>
-        <div class="page right">
-          <i class="ribbon">{{ String(index+1).padStart(2,'0') }}</i>
-          <div class="running between"><span>审阅手记</span><i>Notes</i></div>
+      <div class="review-workspace">
+        <ClauseViewer :key="docId" class="reader" :document-id="docId" :document="store.document"
+          :labels="labels" :highlights="store.highlightedClauses" :active-clause-id="store.activeClauseId" @select="select"/>
+        <AssistantDock :key="'assistant-'+docId" embedded @connect="ask"/>
+        <section v-show="!app.assistantOpen" class="analysis-panel" aria-label="风险分析">
+          <div class="analysis-toolbar between">
+            <div class="analysis-heading">
+              <strong><ListChecks aria-hidden="true"/>风险分析</strong>
+              <button class="ask-ai" @click="app.openAssistant()"><Sparkles aria-hidden="true"/>AI 小助手</button>
+            </div>
+            <div v-if="store.findings.length" class="finding-nav">
+              <button aria-label="上一条" title="上一条" :disabled="index===0" @click="move(index-1)"><ChevronLeft/></button>
+              <label class="finding-picker">
+                {{ index+1 }} / {{ store.findings.length }} <ChevronDown aria-hidden="true"/>
+                <select aria-label="选择批注" :value="index" @change="move(Number(($event.target as HTMLSelectElement).value))">
+                  <option v-for="(f,i) in store.findings" :key="i" :value="i">{{ i+1 }} · {{ f.title }}</option>
+                </select>
+              </label>
+              <button aria-label="下一条" title="下一条" :disabled="index+1>=store.findings.length" @click="move(index+1)"><ChevronRight/></button>
+            </div>
+          </div>
           <details v-if="amounts.length" class="proof">
             <summary>核对租赁费用 · {{ amounts.length }} 项</summary>
             <Amounts :items="amounts" @locate="store.select"/>
@@ -145,7 +161,7 @@ onBeforeUnmount(() => {
               </template>
             </template>
             <template v-if="current">
-              <div class="noteLabel"><span>{{ labels[current.risk_level] }}</span>
+              <div class="noteLabel"><span class="risk-tag" :data-risk="current.risk_level">{{ labels[current.risk_level] }}</span>
                 {{ source ? (source.clause_no || '相关段落') + ' · 第 ' + source.page_no + ' 页' : '全文检查 · 未定位到具体条款' }}
                 <b v-if="current.needs_review">需复核</b>
               </div>
@@ -177,19 +193,12 @@ onBeforeUnmount(() => {
             <AgentTrace v-if="store.isStreaming" :steps="store.steps" :progress="store.progress" :elapsed-ms="store.elapsedMs" :streaming="true"/>
           </section>
           <div v-if="current" class="actions sheetActions">
-            <button v-if="noteId" class="btn pine-fill" @click="notes.toggle(noteId)">{{ noteId in notes.flags?'已收录 · 移除':'记到沟通笺' }}</button>
+            <button v-if="noteId" class="btn pine-fill" @click="notes.toggle(noteId)"><NotebookPen aria-hidden="true"/>{{ noteId in notes.flags?'已收录 · 移除':'记到沟通笺' }}</button>
             <button class="plain" @click="ask"><MessageCircle/>继续追问</button>
           </div>
-          <div v-if="store.findings.length" class="between flip">
-            <button :disabled="index===0" @click="move(index-1)"><ChevronLeft/>上一条</button>
-            <select aria-label="选择批注" class="jump" :value="index" @change="move(Number(($event.target as HTMLSelectElement).value))">
-              <option v-for="(f,i) in store.findings" :key="i" :value="i">{{ i+1 }} / {{ store.findings.length }}　{{ f.title }}</option>
-            </select>
-            <button :disabled="index+1>=store.findings.length" @click="move(index+1)">下一条<ChevronRight/></button>
-          </div>
-        </div>
+        </section>
       </div>
-    </div>
+    </template>
     <div v-if="store.phase==='done' || (store.phase==='error' && store.document)" class="between bar wrap">
       <small>{{ store.phase==='error'?'审查中断 · 已返回':'发现' }} {{ store.findings.length }} 项 · 待复核 {{ store.pendingReview }} 项　{{ store.stance }}</small>
       <button class="plain" @click="notes.opened=true">查看沟通笺</button>
@@ -200,3 +209,32 @@ onBeforeUnmount(() => {
   <ReportSheet v-if="store.phase==='done'" class="hidden print:block" :document="store.document" :findings="store.findings"
     :score="store.score" :summary="store.summary" :stance="store.stance" :open-question="store.openQuestion"/>
 </template>
+
+<style scoped>
+.analysis-heading { display:flex; align-items:center; gap:12px }
+.analysis-heading strong { white-space:nowrap }
+.analysis-toolbar .ask-ai {
+  padding:0 11px;
+  min-height:36px;
+  white-space:nowrap;
+  color:#fff1cd;
+  background:#ffffff10;
+  border:1px solid #f9df9b70;
+  border-radius:8px;
+  font-size:14px;
+  font-weight:600;
+}
+.analysis-toolbar .ask-ai:hover {background:#ffffff24}
+.analysis-toolbar .ask-ai:focus-visible {outline-color:#fff1cd}
+@media (max-width:1100px) {
+  .analysis-heading {gap:8px}
+  .analysis-heading strong svg {display:none}
+  .analysis-toolbar {gap:4px;padding-inline:12px;flex-wrap:wrap}
+  .analysis-toolbar .ask-ai {padding-inline:8px}
+}
+@media (max-width:420px) {
+  .analysis-toolbar .ask-ai {min-height:42px;font-size:13px}
+  .finding-nav button {min-width:34px}
+  .analysis-heading strong {font-size:15px}
+}
+</style>

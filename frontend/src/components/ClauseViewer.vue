@@ -8,6 +8,7 @@ import type { Clause, DocumentDetail, RiskLevel } from '@/types'
 const props = defineProps<{
   documentId: string
   document: DocumentDetail | null
+  labels: Record<RiskLevel, string>
   highlights: Record<string, RiskLevel>
   activeClauseId: string | null
 }>()
@@ -30,6 +31,10 @@ function centerInside(el?:HTMLElement|null) {
   if (!panel || !el) return
   const top=el.getBoundingClientRect().top-panel.getBoundingClientRect().top
   panel.scrollTop+=top-Math.max(0,(panel.clientHeight-el.offsetHeight)/2)
+}
+function centerActiveClause() {
+  if (!props.activeClauseId) return
+  centerInside(scroller.value?.querySelector<HTMLElement>(`[data-clause-id="${props.activeClauseId}"]`))
 }
 const scroller = ref<HTMLDivElement | null>(null)
 const canvasHost = ref<HTMLDivElement | null>(null)
@@ -244,6 +249,8 @@ watch(mode, async (m) => {
     // canvas 即将卸载，先停掉在途渲染，避免对已分离的 canvas 继续画
     renderTask?.cancel()
     renderTask = null
+    await nextTick()
+    centerActiveClause()
     return
   }
   if (pdfState.value !== 'ready' || !pdfDoc) return
@@ -304,7 +311,6 @@ function reflow(text: string): string {
 }
 
 function pick(clause: Clause) {
-
   emit('select', clause.id)
 }
 
@@ -314,57 +320,41 @@ watch(
     if (!id) return
     pageNumber.value = clauses.value.find(c => c.id === id)?.page_no || 1
     await nextTick()
-    const el = scroller.value?.querySelector<HTMLElement>(`[data-clause-id="${id}"]`)
-    centerInside(el)
+    centerActiveClause()
   },
   {immediate:true},
 )
 </script>
 
 <template>
-  <div ref="scroller" class="flex h-full flex-col overflow-hidden border border-line bg-white">
-    <div class="flex items-center justify-between border-b border-line px-3.5 py-2.5">
-      <div class="flex items-center gap-3">
-        <p class="flex items-center gap-1.5 text-[12px] text-ink">
-          <FileText :size="13" class="text-ink-faint" />
-          合同原文
-          <span v-if="document" class="num text-[11px] font-normal text-ink-faint">
-            · {{ document.clauses.length }} 条 · {{ document.pages.length }} 页
-          </span>
-        </p>
-        <div v-if="pdfState === 'ready'" class="flex overflow-hidden rounded-sm border border-line">
-          <button
-            class="min-h-[28px] px-2.5 py-1 text-[11px] transition-colors"
-            :class="mode === 'text' ? 'bg-ink text-white' : 'text-ink-faint hover:text-ink'"
-            @click="mode = 'text'"
-          >条款</button>
-          <button
-            class="min-h-[28px] px-2.5 py-1 text-[11px] transition-colors"
-            :class="mode === 'pdf' ? 'bg-ink text-white' : 'text-ink-faint hover:text-ink'"
-            @click="mode = 'pdf'"
-          >原版</button>
+  <div ref="scroller" class="flex flex-col overflow-hidden">
+    <div class="document-toolbar between">
+      <div v-if="document" class="document-name">
+        <FileText aria-hidden="true"/>
+        <div class="min-w-0">
+          <h1 :title="document.filename">{{ document.filename.replace(/\.[^.]+$/, '') }}</h1>
+          <small>合同原文 · {{ clauses.length }} 条 · {{ document.pages.length }} 页</small>
         </div>
       </div>
-
-      <div v-if="mode === 'pdf'" class="flex items-center gap-1">
-        <button class="p-1 text-ink-faint transition-colors hover:text-accent" @click="zoomBy(-0.15)">
-          <Minus :size="13" />
-        </button>
-        <span class="num w-9 text-center text-[11px] text-ink-faint">{{ Math.round(zoom * 100) }}%</span>
-        <button class="p-1 text-ink-faint transition-colors hover:text-accent" @click="zoomBy(0.15)">
-          <Plus :size="13" />
-        </button>
+      <div v-if="pdfState === 'ready'" class="view-toggle" role="group" aria-label="原文显示方式">
+        <button :aria-pressed="mode === 'text'" @click="mode = 'text'">条款</button>
+        <button :aria-pressed="mode === 'pdf'" @click="mode = 'pdf'">原版</button>
       </div>
     </div>
-
-    <div class="min-h-0 flex-1 overflow-auto bg-paper-deep p-4">
-      <!-- 原版页面：canvas + bbox 叠层 -->
-      <div v-if="mode === 'pdf'" class="between">
+    <div v-if="mode === 'pdf'" class="pdf-tools between">
+      <div class="flex items-center gap-2">
         <button :disabled="pageNumber<=1" @click="pageNumber--">上一页</button>
         {{ pageNumber }} / {{ metas.length }}
         <button :disabled="pageNumber>=metas.length" @click="pageNumber++">下一页</button>
       </div>
-      <div v-if="mode === 'pdf'" ref="canvasHost" class="mx-auto flex flex-col items-center gap-3">
+      <div class="flex items-center gap-1">
+        <button aria-label="缩小" :disabled="zoom<=MIN_ZOOM" @click="zoomBy(-0.15)"><Minus/></button>
+        <span class="num w-10 text-center">{{ Math.round(zoom * 100) }}%</span>
+        <button aria-label="放大" :disabled="zoom>=MAX_ZOOM" @click="zoomBy(0.15)"><Plus/></button>
+      </div>
+    </div>
+    <div class="min-h-0 flex-1 overflow-auto" :class="{ 'pdf-view': mode === 'pdf' }">
+      <div v-if="mode === 'pdf'" ref="canvasHost" class="mx-auto w-max">
         <div
           v-for="meta in metas.filter(m => m.no===pageNumber)"
           :key="meta.no"
@@ -382,34 +372,25 @@ watch(
               @click="pick(clause)"
             />
           </div>
-          <span class="num absolute -left-5 top-1 text-[10px] text-ink-faint">{{ meta.no }}</span>
         </div>
       </div>
 
-      <!-- 条款视图（默认）：段落式排版，命中风险时左侧压色 -->
-      <div v-else class="mx-auto max-w-[680px] space-y-1.5">
+      <div v-else class="clause-list">
         <div
-          v-for="clause in clauses"
+          v-for="(clause,i) in clauses"
           :key="clause.id"
           :data-clause-id="clause.id"
-          role="button" tabindex="0" @keydown.enter="pick(clause)"
-          class="border-l-2 py-2 pl-3.5 pr-2 transition-colors duration-200"
-          :class="[
-            highlights[clause.id] ? 'cursor-pointer hover:bg-white/70' : '',
-            activeClauseId === clause.id ? 'bg-white' : '',
-          ]"
-          :style="{
-            borderLeftColor: EDGE[highlights[clause.id] ?? 'none'],
-            background: activeClauseId === clause.id ? '#f4ebd6' : COLOR[highlights[clause.id] ?? 'none'],
-          }"
-          @click="pick(clause)"
+          :data-risk="highlights[clause.id]"
+          :aria-current="activeClauseId === clause.id"
+          role="button" tabindex="0" class="clause-row"
+          @click="pick(clause)" @keydown.enter="pick(clause)" @keydown.space.prevent="pick(clause)"
         >
-          <p v-if="clause.clause_no" class="mb-1 font-serif text-[11.5px] tracking-wide text-ink-faint">
-            {{ clause.clause_no }} · 第 {{ clause.page_no }} 页 {{ highlights[clause.id] ? " · 有批注" : "" }}
-          </p>
-          <p class="whitespace-pre-wrap text-[15px] leading-[1.9] text-ink-soft">
-            {{ clauseBody(reflow(clause.text), clause.clause_no) }}
-          </p>
+          <div class="clause-meta">
+            <strong>{{ clause.clause_no || '段落 ' + (i + 1) }}</strong>
+            <span>第 {{ clause.page_no }} 页</span>
+            <span v-if="highlights[clause.id]" class="risk-tag">{{ labels[highlights[clause.id]] }}</span>
+          </div>
+          <p class="whitespace-pre-wrap">{{ clauseBody(reflow(clause.text), clause.clause_no) }}</p>
         </div>
 
         <p v-if="!clauses.length" class="py-16 text-center text-[12px] text-ink-faint">

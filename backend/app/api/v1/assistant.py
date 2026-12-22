@@ -64,6 +64,10 @@ async def ask(payload: AskIn, x_session_id: str | None = Header(default=None, al
         question, context = clean(question), clean(context)
         clauses = [SimpleNamespace(id=c.id, clause_no=c.clause_no, text=text)
                    for c, text in zip(clauses, texts)]
+        if doc and payload.clause_id:
+            # 以已确认遮盖的服务端选段为准，避免切换条款后仍引用上一条批注。
+            selected = next(c for c in clauses if c.id == payload.clause_id)
+            context = selected.text[:assistant.MAX_CONTEXT_CHARS]
 
     def report() -> str:
         entries = calculate_rent(clauses, payload.clause_id)

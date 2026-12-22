@@ -212,6 +212,44 @@ def test_db_clause_id_maps_internal_key():
     assert _db_clause_id("", mapping) is None
 
 @pytest.mark.asyncio
+async def test_assistant_uses_only_selected_masked_clause(client, chinese_pdf_bytes, monkeypatch):
+    from app.services import assistant
+
+    doc = await upload(client, chinese_pdf_bytes)
+    headers = {"X-Session-Id": SESSION}
+    root = f"/api/v1/documents/{doc}"
+    data = (await client.get(root, headers=headers)).json()["data"]
+    clause = next(c for c in data["clauses"] if "违约金" in c["text"])
+    masks = (await client.get(root + "/mask-preview", headers=headers)).json()["data"]
+    masks.update(confirmed=True, extra=["乙方"])
+    queries, prompts = [], []
+
+    class Search(FakeRetriever):
+        async def search(self, query, top_k=5):
+            queries.append(query)
+            return await super().search(query, top_k)
+
+    async def respond(messages, json_mode, max_tokens):
+        prompts.append(messages[-1]["content"])
+        return json.dumps({"scope_ok": True, "answer": "测试回答",
+                           "used_chunk_ids": ["civil_code:五百八十五"]}), {}, "test"
+
+    monkeypatch.setattr(assistant, "get_retriever", Search)
+    monkeypatch.setattr(assistant, "LLMClient", lambda: LLMClient(transport=respond))
+    body = {"document_id": doc, "clause_id": clause["id"], "masks": masks, "question": "这一条有什么风险？"}
+    url = "/api/v1/assistant/ask"
+    invalid = await client.post(url, json=dict(body, clause_id="other"), headers=headers)
+    assert invalid.status_code == 400 and not queries
+    response = await client.post(url, json=body, headers=headers)
+    events = parse_stream(response.text)
+    assert [name for name, _ in events] == ["refs", "answer"]
+    assert events[-1][1]["refs"][0]["chunk_id"] == "civil_code:五百八十五"
+    assert "逾期支付租金" in prompts[0] and "【已遮盖】" in prompts[0]
+    assert any("违约金" in query for query in queries)
+    assert all("乙方" not in text and "某市" not in text for text in queries + prompts)
+
+
+@pytest.mark.asyncio
 async def test_masked_review_and_session_boundary(client, monkeypatch):
     from app.services.samples import sample_pdf
     doc = await upload(client, sample_pdf("lease"))
