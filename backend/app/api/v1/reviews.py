@@ -15,7 +15,7 @@ from app.core.constants import SUPPORTED_CONTRACT_TYPES, ErrorCode
 from app.core.errors import BizError, ParseFailed, UnsupportedContractType, ok
 from app.core.logging import get_logger
 from app.models.base import get_session
-from app.services.agent.prompts import PROMPT_VERSION
+from app.services.agent.prompts import VERIFIED_PROMPT_VERSIONS
 from app.schemas.review import to_review_out
 from app.services.redaction import MaskPlan, suggestions, apply_masks
 from app.services import document_service, review_service
@@ -107,7 +107,7 @@ async def list_reviews(
             {
                 "review_id": r.id,
                 "status": r.status,
-                "safety_score": r.safety_score if r.prompt_version in {"judge-1.3", PROMPT_VERSION} and r.status == "done" else None,
+                "safety_score": r.safety_score if r.prompt_version in VERIFIED_PROMPT_VERSIONS and r.status == "done" else None,
                 "started_at": (
                 r.started_at.replace(tzinfo=timezone.utc).isoformat() if r.started_at else None
             ),

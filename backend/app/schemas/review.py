@@ -6,7 +6,7 @@ import json
 
 from pydantic import BaseModel
 
-from app.services.agent.prompts import PROMPT_VERSION
+from app.services.agent.prompts import VERIFIED_PROMPT_VERSIONS
 from app.core.constants import Priority
 from app.models.review import Finding, Review
 
@@ -83,7 +83,7 @@ def to_review_out(review: Review) -> ReviewOut:
     findings = sorted(
         review.findings, key=lambda f: order.get(f.risk_level, 0), reverse=True
     )
-    current = review.prompt_version in {"judge-1.3", PROMPT_VERSION}
+    current = review.prompt_version in VERIFIED_PROMPT_VERSIONS
     items = [to_finding_out(f) for f in findings]
     if not current:
         for item in items:

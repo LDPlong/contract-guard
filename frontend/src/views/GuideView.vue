@@ -75,8 +75,8 @@ const samples = [
 ]
 
 const legend = [
-  ['高', '可能造成直接经济损失，或使一方丧失核心权利', 'text-risk-high'],
-  ['中', '权利义务明显失衡，但可通过协商修正', 'text-risk-medium'],
+  ['高', '核心权利被剥夺、明确底线被突破，或可能直接造成重大损失', 'text-risk-high'],
+  ['中', '责任分配失衡、增加附带费用，或履约受到限制', 'text-risk-medium'],
   ['低', '表述不规范、缺少一般性约定，影响有限', 'text-risk-low'],
 ]
 
@@ -93,7 +93,7 @@ const faq = [
   ],
   [
     '「待复核」是什么意思？',
-    '模型置信度低于 0.6，或没有检索到可引用的法条。结果不完整时不显示安全分，建议对照原文人工确认。',
+    '金额疑似留空、模型判定未完成、置信度低于 0.6 或引用依据不足时，需要人工确认。只要有待复核项，系统就不显示安全分。',
   ],
   [
     '法条库覆盖到哪些法规？',
@@ -135,7 +135,7 @@ const LEVEL_TONE: Record<string, string> = {
       <p class="label">01</p>
       <h2 class="mt-2 font-serif text-[19px] text-ink">审查清单</h2>
       <p class="mt-1.5 max-w-[600px] text-[12px] leading-[1.9] text-ink-soft">
-        每类合同固定核对以下条目，逐项检查，不遗漏也不额外发挥。
+        每类合同按以下清单逐项检查。清单以外的风险可能遗漏。
       </p>
 
       <div class="mt-5 grid gap-px bg-line sm:grid-cols-3">
@@ -185,7 +185,7 @@ const LEVEL_TONE: Record<string, string> = {
       <p class="label">03</p>
       <h2 class="mt-2 font-serif text-[19px] text-ink">风险等级</h2>
       <p class="mt-1.5 max-w-[600px] text-[12px] leading-[1.9] text-ink-soft">
-        结论分高、中、低三级。置信度低于 0.6 的会标为待复核，请对照原文确认。
+        发现风险后，系统参考清单等级，结合条款中的实际后果与保障措施判级。标有「待复核」的内容请对照原文确认。
       </p>
 
       <div class="mt-5 grid gap-px bg-line sm:grid-cols-3">

@@ -28,6 +28,16 @@ FILL_BLANK_PATTERNS: tuple[re.Pattern[str], ...] = (
 # 实测：省级以上示范文本 4.8~4.9，已填写的合同 0.5 以下。
 BLANK_TEMPLATE_DENSITY = 2.0
 
+# PDF 抽取可能只保留空格，也可能保留下划线。金额单位说明（如“单位为 元”）除外。
+_EMPTY_AMOUNT = re.compile(
+    r"(?:(?<![_＿])[_＿]{2,}\s*|(?:金额|工资|租金|费用|押金|违约金|标准|人民币)"
+    r"(?:\s*[为：:])?(?:\s+或)?\s+)元"
+)
+
+
+def has_empty_amount(text: str) -> bool:
+    return bool(_EMPTY_AMOUNT.search(text))
+
 
 def count_fill_blanks(clauses) -> int:
     return sum(len(p.findall(c.text)) for c in clauses for p in FILL_BLANK_PATTERNS)

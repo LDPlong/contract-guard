@@ -126,6 +126,33 @@ CLAUSE_OK = [make_clause(1, "乙方逾期支付租金的，应按约定支付违
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("text, level, pending", [
+    ("违约金为 ____ 元。", "none", True),
+    ("违约金为  或\n元。", "medium", True),
+    ("违约金为人民币＿＿元，押金一律不退。", "high", True),
+    ("违约金为 300 元。", "medium", False),
+    ("违约金为零元。", "none", False),
+    ("违约金按日计算，货币单位为元。", "none", False),
+])
+async def test_unfilled_amount_blocks_score_without_erasing_risk(text, level, pending):
+    payload = dict(hit=level != "none", risk_level=level, clause_seq=1,
+                   legal_basis=[{"chunk_id": "ref"}], confidence=0.95)
+    events = [e async for e in run_review(
+        clauses=[make_clause(1, text, "第二条")], full_text=text, contract_type="lease",
+        checklist=Checklist(contract_type="lease", version="test", items=[make_item()]),
+        retriever=FakeRetriever([RetrievedChunk("ref", "条文", 0.9, "第一条", "测试")]),
+        client=fake_client(payload),
+    )]
+    done = events[-1]["data"]
+    assert (done["safety_score"] is None) == pending
+    if pending:
+        finding, = done["findings"]
+        assert finding["needs_review"] and finding["clause_no"] == "第二条"
+        assert finding["risk_level"] == level
+        assert "金额" in finding["reason"]
+
+
+@pytest.mark.asyncio
 async def test_workflow_emits_events_and_scores():
     payload = {
         "hit": True,

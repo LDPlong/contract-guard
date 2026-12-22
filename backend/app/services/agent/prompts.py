@@ -10,8 +10,10 @@ from app.services.agent.checklist import ChecklistItem
 from app.services.parsing.models import Clause
 from app.services.rag.types import RetrievedChunk
 
-# 1.2：新增依据充分性闸门（零法条命中不下结论）与谈判优先级 / 可能影响派生字段。
-PROMPT_VERSION = "judge-1.4"
+# 1.5 在确认命中后参考清单权重。历史结果沿用生成时的分数和已校验引用。
+# 1.6 仅在聚合阶段补充空白金额复核，不改变模型输入。
+PROMPT_VERSION = "judge-1.6"
+VERIFIED_PROMPT_VERSIONS = frozenset({"judge-1.3", "judge-1.4", "judge-1.5", PROMPT_VERSION})
 
 MAX_CLAUSE_CHARS = 400
 MAX_LAW_CHARS = 300
@@ -44,8 +46,10 @@ SYSTEM = """你是合同条款风险审查助手，面向没有法律背景的�
 }
 
 【判定口径】
-- high：可能造成直接经济损失，或使对方丧失核心权利（如押金一律不退、单方随时解除、违约金畸高）
-- medium：权利义务明显失衡，但可通过协商修正
+先独立判断本项是否命中。参考等级不作为命中证据，不把其他审查项的后果算到本项。
+命中后，清单参考等级表示该规则所述典型情形的严重程度。只有原文明确显示额外严重后果或实质性保障时才调整，并在 reason 中写明具体条件和影响。
+- high：明确剥夺核心权利、突破明确底线或直接造成重大损失
+- medium：责任分配失衡、增加附带成本或履约受限。仅有可能产生费用不足以升为 high
 - low：表述不规范、缺少一般性约定，实际影响有限
 - none：未发现该审查项对应的风险（hit 为 false）
 """
@@ -77,6 +81,7 @@ def build_user(
 
     return f"""【审查项】{item.name}（{item.id}）
 【风险规则】{item.risk_rule}
+【命中后的参考等级】{item.weight}
 【参考法条】{", ".join(item.legal_refs) if item.legal_refs else "无"}
 
 【合同条款】

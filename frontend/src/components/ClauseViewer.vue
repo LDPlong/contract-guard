@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { FileText, Minus, Plus } from 'lucide-vue-next'
 import { fetchDocumentFile } from '@/api/review'
+import { clauseBody } from '@/lib/clause-text'
 import type { Clause, DocumentDetail, RiskLevel } from '@/types'
 
 const props = defineProps<{
@@ -407,7 +408,7 @@ watch(
             {{ clause.clause_no }} · 第 {{ clause.page_no }} 页 {{ highlights[clause.id] ? " · 有批注" : "" }}
           </p>
           <p class="whitespace-pre-wrap text-[15px] leading-[1.9] text-ink-soft">
-            {{ reflow(clause.text).replace(/^第[一二三四五六七八九十百零0-9]+条\s*/, '') }}
+            {{ clauseBody(reflow(clause.text), clause.clause_no) }}
           </p>
         </div>
 

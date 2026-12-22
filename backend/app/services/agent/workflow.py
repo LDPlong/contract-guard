@@ -23,6 +23,7 @@ from app.services.agent.prompts import PROMPT_VERSION, SYSTEM, build_user
 from app.services.agent.tools import (
     calc_safety_score,
     check_missing,
+    has_empty_amount,
     is_blank_template,
     risk_levels_of,
 )
@@ -394,6 +395,34 @@ def _dedupe(findings: list[FindingDraft]) -> list[FindingDraft]:
     return sorted(best.values(), key=lambda f: order[f.risk_level], reverse=True)
 
 
+def _flag_empty_amounts(clauses: list[Clause], findings: list[FindingDraft]) -> int:
+    """不依赖整篇模板密度。每条只提示一次，保留同条已有的风险等级和引用。"""
+    first = {}
+    for finding in findings:
+        first.setdefault(finding.clause_seq, finding)
+    added = 0
+    message = "此处金额疑似留空，请核对原件和实际填写数额。"
+    for clause in clauses:
+        if not has_empty_amount(clause.text):
+            continue
+        finding = first.get(clause.seq)
+        if finding:
+            added += int(not finding.needs_review)
+            finding.needs_review = True
+            finding.reason = f"{finding.reason} {message}".strip()
+        else:
+            added += 1
+            findings.append(FindingDraft(
+                item_id=f"AMT_{clause.seq}", category="金额", risk_level=RiskLevel.NONE,
+                title="金额待核对", reason=message, needs_review=True,
+                suggestion="确认金额后再审查这份合同。",
+                impact="当前无法核实实际金额。",
+                clause_id=_clause_key(clause), clause_seq=clause.seq,
+                clause_no=clause.clause_no, page_no=clause.page_no,
+            ))
+    return added
+
+
 def _build_summary(
     findings: list[FindingDraft], score: int | None, needs_review: int, blank_template: bool = False
 ) -> str:
@@ -404,9 +433,9 @@ def _build_summary(
     parts.append(f"高风险 {high} 处、中风险 {medium} 处、低风险 {low} 处")
     if blank_template and needs_review:
         parts.insert(1, "本文件是未填写的合同模板")
-        parts.append(f"另有 {needs_review} 项为空白待填项，签署前建议核对实际填写内容")
+        parts.append(f"需复核 {needs_review} 项，请核对实际填写内容及未完成的判定")
     elif needs_review:
-        parts.append(f"另有 {needs_review} 项未能自动判定，建议人工复核")
+        parts.append(f"需复核 {needs_review} 项，请对照原件确认")
     return "；".join(parts) + "。"
 
 
@@ -517,6 +546,7 @@ async def run_review(
         results = _soften_blank_template(results)
     findings = _dedupe(results)
     needs_review = sum(1 for f in results if f.needs_review)
+    needs_review += _flag_empty_amounts(clauses, findings)
     missing_count = sum(
         1
         for f in findings
