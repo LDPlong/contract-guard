@@ -46,7 +46,9 @@ onMounted(() => {
 <template>
   <div class="fplus-shell flex flex-col" :class="{reading:['review','compare'].includes(String(route.name))}">
     <header class="fp head wide app-chrome">
-      <button class="logo" @click="navigate(0)"><span class="seal">契</span>ContractGuard</button>
+      <button class="logo" aria-label="ContractGuard 首页" @click="navigate(0)">
+        <img src="/contract-guard.svg" alt="" width="48" height="48">ContractGuard
+      </button>
       <nav aria-label="主导航">
         <button v-for="(name,i) in navigation" :key="name" :class="{active:route.name===['home','review','compare'][i]}" @click="navigate(i)">{{ name }}</button>
       </nav>
@@ -78,10 +80,9 @@ onMounted(() => {
       </ErrorBoundary>
     </main>
 
-    <AssistantDock v-if="route.name !== 'review'" />
     <NoteSheet />
 
-    <footer class="app-chrome mt-auto border-t border-line">
+    <footer class="app-chrome mt-auto border-t border-line pb-16 sm:pb-0 sm:pr-20">
       <div
         class="mx-auto flex w-full max-w-[1240px] flex-col items-center gap-2 px-4 py-5 text-[11px] leading-relaxed text-ink-faint sm:px-6"
       >
@@ -98,4 +99,5 @@ onMounted(() => {
       </div>
     </footer>
   </div>
+  <AssistantDock />
 </template>

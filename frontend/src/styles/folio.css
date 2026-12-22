@@ -84,27 +84,14 @@ small {
   border-bottom:1px solid #615b4038}
 .logo {
   font:500 clamp(24px,2.1vw,32px)/1 var(--latin);
-  letter-spacing:-1.25px;
-  gap:12px;
+  letter-spacing:-.04em;
+  gap:.25em;
   color:#102e26}
-.seal {
-  position:relative;
-  border-radius:4px;
-  background:var(--pine);
-  width:1.65em;
-  height:1.65em;
-  display:grid;
-  place-items:center;
-  color:#faeed1;
-  font:700 .88em/1 var(--ser);
-  box-shadow:inset 0 1px 1px #779287;
-  letter-spacing:0}
-.seal:after {
-  position:absolute;
-  inset:5px;
-  border:1px solid #d6b983;
-  content:"";
-  border-radius:1px}
+.logo img {
+  width:1.6em;
+  height:1.6em;
+  flex:none;
+  color-scheme:light}
 .head nav {
   display:flex;
   align-items:center;
@@ -850,9 +837,45 @@ to {
 .appear,.noteBody,dialog[open] {
   animation:appear .32s ease-out}
 
-@media(min-width:1600px) {
+/* 宽屏首页共用一条对齐线。插画和标题也参考视口高度，给示例栏留出空间。 */
+@media(min-width:1440px) {
+  .fplus-shell:has(.hero) .wide {
+    width:min(89%,max(1500px,180vh),2160px);
+  }
   .hero {
-  min-height:720px}
+    --desk-width:clamp(636px,min(46vw,75vh),1080px);
+    grid-template-columns:minmax(0,1fr) var(--desk-width);
+    min-height:72vh;
+  }
+  .hero .desk {
+    font-size:calc(var(--desk-width) / 47);
+  }
+  .hero .intro h1 {
+    font-size:clamp(81px,min(5.6vw,9.6vh),128px);
+  }
+  .hero .intro p {
+    font-size:clamp(20px,1.22vw,26px);
+  }
+  .hero .actions {
+    margin-top:clamp(36px,4.4vh,60px);
+  }
+  .catalog .examples {
+    padding-block:clamp(28px,4vh,60px);
+  }
+  .catalog .examples strong {
+    font-size:clamp(23px,1.45vw,32px);
+  }
+  .catalog .examples small {
+    font-size:clamp(15px,.93vw,20px);
+  }
+}
+@media(min-width:1081px) and (max-height:950px) {
+  .hero {padding-block:10px}
+  .hero .intro h1 {margin:.24em 0 .3em}
+  .hero .actions {margin-block:3.5vh 14px}
+  .catalog .examples {padding-block:clamp(16px,calc(10vh - 60px),32px)}
+}
+@media(min-width:1600px) {
 .page {
   min-height:660px}
 }
@@ -952,8 +975,6 @@ to {
 .logo,.reading .logo {
   font-size:21px;
   gap:8px}
-.seal:after {
-  inset:3px}
 .my {
   font-size:13px}
 .hero {

@@ -5,6 +5,7 @@ import { ArrowUpRight, CircleAlert, LockKeyhole, Upload, X } from 'lucide-vue-ne
 import { listDocuments } from '@/api/review'
 import { sampleFile, prepareFile } from '@/lib/samples'
 import SampleBook from '@/components/SampleBook.vue'
+import HomeDetails from '@/components/HomeDetails.vue'
 import type { DocumentListItem } from '@/types'
 
 const router = useRouter()
@@ -65,9 +66,9 @@ watch(() => route.query.open, sync)
   <div class="fp appear">
     <div class="wide hero">
       <div class="intro">
-        <div class="over">AI 合同风险审查</div>
-        <h1>落笔之前，<b>读懂每一条。</b></h1>
-        <p>逐条标出风险，回到原文核对。<br>拿到修改稿后，看看还有哪些问题。</p>
+        <div class="over">合同风险审查</div>
+        <h1>这份合同，<b>我该注意什么？</b></h1>
+        <p>提前退租要赔多少？加班费算在工资里吗？<br>上传合同，对着原文看风险提示。</p>
         <div class="actions">
           <button class="btn pine-fill" @click="open('upload')"><Upload/>上传合同</button>
           <button class="plain" @click="sample(0)">查看审查示例 <ArrowUpRight/></button>
@@ -114,6 +115,7 @@ watch(() => route.query.open, sync)
         </button>
     </div>
     <div class="catalog"><div class="wide"><SampleBook @select="sample"/></div></div>
+    <HomeDetails @upload="open('upload')"/>
     <dialog ref="dialog" aria-labelledby="picker-title" @close="route.query.open && router.replace('/')">
       <div class="dlgtitle between">
         <h2 id="picker-title">{{ mode === 'sample' ? '示例册' : '上传合同' }}</h2>

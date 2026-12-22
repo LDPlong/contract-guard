@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, FileDiff, Printer, ChevronLeft, ChevronRight, ChevronDown, MessageCircle, ListChecks, NotebookPen, Sparkles } from 'lucide-vue-next'
-import AssistantDock from '@/components/AssistantDock.vue'
+import { ArrowLeft, FileDiff, Printer, ChevronLeft, ChevronRight, ChevronDown, MessageCircle, ListChecks, NotebookPen } from 'lucide-vue-next'
 import AgentTrace from '@/components/AgentTrace.vue'
 import ClauseViewer from '@/components/ClauseViewer.vue'
 import HistoryMenu from '@/components/HistoryMenu.vue'
@@ -60,7 +59,7 @@ function focusFinding() {
 watch(() => [props.docId,route.query.review], () => {
   const id=props.docId
   notes.docs=[]
-  app.closeAssistant()
+  app.assistantContext = null
   index.value = 0
   void store.resume(id,typeof route.query.review==="string"?route.query.review:undefined)
 }, {immediate:true})
@@ -70,8 +69,8 @@ watch(()=>store.reviewId,id=>{
 },{flush:'sync'})
 watch(current, f => {if (f) store.select(f.clause_id)})
 function keys(e:KeyboardEvent) {
-  if (app.assistantOpen || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey ||
-      (e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable]')) return
+  if (document.querySelector('dialog[open]') || e.altKey || e.ctrlKey ||
+      (e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable],.ai-dock')) return
   if (e.key==='ArrowRight') move(index.value+1)
   if (e.key==='ArrowLeft') move(index.value-1)
 }
@@ -100,7 +99,7 @@ onBeforeUnmount(() => {
   store.abortStream()
   store.reset()
   notes.docs=null
-  app.closeAssistant()
+  app.assistantContext = null
 })
 </script>
 
@@ -123,13 +122,9 @@ onBeforeUnmount(() => {
       <div class="review-workspace">
         <ClauseViewer :key="docId" class="reader" :document-id="docId" :document="store.document"
           :labels="labels" :highlights="store.highlightedClauses" :active-clause-id="store.activeClauseId" @select="select"/>
-        <AssistantDock :key="'assistant-'+docId" embedded @connect="ask"/>
-        <section v-show="!app.assistantOpen" class="analysis-panel" aria-label="风险分析">
+        <section class="analysis-panel" aria-label="风险分析">
           <div class="analysis-toolbar between">
-            <div class="analysis-heading">
-              <strong><ListChecks aria-hidden="true"/>风险分析</strong>
-              <button class="ask-ai" @click="app.openAssistant()"><Sparkles aria-hidden="true"/>AI 小助手</button>
-            </div>
+            <strong><ListChecks aria-hidden="true"/>风险分析</strong>
             <div v-if="store.findings.length" class="finding-nav">
               <button aria-label="上一条" title="上一条" :disabled="index===0" @click="move(index-1)"><ChevronLeft/></button>
               <label class="finding-picker">
@@ -211,30 +206,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.analysis-heading { display:flex; align-items:center; gap:12px }
-.analysis-heading strong { white-space:nowrap }
-.analysis-toolbar .ask-ai {
-  padding:0 11px;
-  min-height:36px;
-  white-space:nowrap;
-  color:#fff1cd;
-  background:#ffffff10;
-  border:1px solid #f9df9b70;
-  border-radius:8px;
-  font-size:14px;
-  font-weight:600;
-}
-.analysis-toolbar .ask-ai:hover {background:#ffffff24}
-.analysis-toolbar .ask-ai:focus-visible {outline-color:#fff1cd}
-@media (max-width:1100px) {
-  .analysis-heading {gap:8px}
-  .analysis-heading strong svg {display:none}
-  .analysis-toolbar {gap:4px;padding-inline:12px;flex-wrap:wrap}
-  .analysis-toolbar .ask-ai {padding-inline:8px}
-}
-@media (max-width:420px) {
-  .analysis-toolbar .ask-ai {min-height:42px;font-size:13px}
-  .finding-nav button {min-width:34px}
-  .analysis-heading strong {font-size:15px}
+/* 为右下角的全站助手预留操作空间。 */
+.review-view .bar { padding-right: max(0px, 86px - (100vw - 100%) / 2) }
+@media (max-width: 420px) {
+  .analysis-toolbar { gap: 4px; padding-inline: 12px }
+  .finding-nav button { min-width: 36px }
 }
 </style>

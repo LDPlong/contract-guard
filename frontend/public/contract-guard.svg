@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <title>ContractGuard</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .shield { fill: #80c5ae }
+      .nib { fill: #edc781 }
+    }
+  </style>
+  <path class="shield" fill="#11483b" d="M48 3 89 17V46Q89 72 55 93L74 53 62 34H34L22 53 41 93Q7 72 7 46V17Z"/>
+  <path fill="#e6c481" d="M34 21H62V28H34Z"/>
+  <path class="nib" fill="#b48741" d="M46 85V59a6 6 0 1 1 4 0V85L66 54 57 40H39L30 54Z"/>
+</svg>
