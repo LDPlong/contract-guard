@@ -152,7 +152,12 @@ async function upgradeToPdf() {
     const worker: { default: string } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
     pdfjs.GlobalWorkerOptions.workerSrc = worker.default
 
-    const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise
+    // 未内嵌字体的中文 PDF 需要 CMap 解码，否则画布只剩定位框。
+    const doc = await pdfjs.getDocument({
+      data: new Uint8Array(bytes),
+      cMapUrl: import.meta.env.DEV ? '/node_modules/pdfjs-dist/cmaps/' : '/assets/cmaps/',
+      cMapPacked: true,
+    }).promise
     // teardown/换文档发生在加载期间：销毁刚拿到的文档，防止泄漏
     if (seq !== loadSeq) {
       void doc.destroy()
